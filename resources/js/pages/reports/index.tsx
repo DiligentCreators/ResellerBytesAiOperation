@@ -209,7 +209,7 @@ export default function ReportsIndex({
                                                         timeZone: timezone,
                                                     },
                                                 )}{' '}
-                                                –{' '}
+                                                to{' '}
                                                 {formatDate(report.period_end, {
                                                     timeZone: timezone,
                                                 })}
@@ -224,7 +224,7 @@ export default function ReportsIndex({
                                                 {report.summary.issues_fixed !=
                                                 null
                                                     ? `${report.summary.issues_fixed} fixed`
-                                                    : '—'}
+                                                    : '-'}
                                                 {report.summary
                                                     .time_saved_hours_display
                                                     ? ` · ${report.summary.time_saved_hours_display}h`
@@ -256,7 +256,8 @@ export default function ReportsIndex({
                                                                     processing
                                                                 }
                                                             >
-                                                                Resend to me
+                                                                Email me this
+                                                                report
                                                             </Button>
                                                         )}
                                                     </Form>
@@ -282,7 +283,7 @@ export default function ReportsIndex({
                                     href={`/tenants/${tenant.id}/reports/fix-log/export${exportSuffix}`}
                                 >
                                     <Download className="mr-2 size-4" />
-                                    Export CSV
+                                    Download spreadsheet
                                 </a>
                             </Button>
                             <Button variant="outline" size="sm" asChild>
@@ -290,7 +291,7 @@ export default function ReportsIndex({
                                     href={`/tenants/${tenant.id}/reports/fix-log/print${exportSuffix}`}
                                 >
                                     <Printer className="mr-2 size-4" />
-                                    Print / PDF
+                                    Print or save as PDF
                                 </Link>
                             </Button>
                         </div>
@@ -338,12 +339,16 @@ export default function ReportsIndex({
                                 <SelectContent>
                                     <SelectItem value="all">All</SelectItem>
                                     <SelectItem value="one_click">
-                                        One-click
+                                        One click
                                     </SelectItem>
-                                    <SelectItem value="bulk">Bulk</SelectItem>
-                                    <SelectItem value="auto">Auto</SelectItem>
+                                    <SelectItem value="bulk">
+                                        Many at once
+                                    </SelectItem>
+                                    <SelectItem value="auto">
+                                        Automatic
+                                    </SelectItem>
                                     <SelectItem value="guided">
-                                        Guided
+                                        Step by step
                                     </SelectItem>
                                 </SelectContent>
                             </Select>
@@ -451,13 +456,13 @@ export default function ReportsIndex({
                                             </span>
                                         </th>
                                         <th className="px-2 py-2 font-medium">
-                                            Decision
+                                            Outcome
                                         </th>
                                         <th className="px-2 py-2 font-medium">
                                             Result
                                         </th>
                                         <th className="px-2 py-2 font-medium">
-                                            Minutes saved
+                                            Time saved
                                         </th>
                                     </tr>
                                 </thead>
@@ -474,10 +479,10 @@ export default function ReportsIndex({
                                                 )}
                                             </td>
                                             <td className="px-2 py-3">
-                                                {row.installation ?? '—'}
+                                                {row.installation ?? '-'}
                                             </td>
                                             <td className="px-2 py-3">
-                                                {row.issue ?? '—'}
+                                                {row.issue ?? '-'}
                                             </td>
                                             <td className="px-2 py-3">
                                                 {row.mode.replace('_', '-')}
@@ -486,7 +491,7 @@ export default function ReportsIndex({
                                                 <div className="space-y-0.5">
                                                     <p>
                                                         {row.decision_label}{' '}
-                                                        {row.decided_by ?? '—'}
+                                                        {row.decided_by ?? '-'}
                                                     </p>
                                                     {row.rejection_reason ? (
                                                         <p className="text-xs text-muted-foreground">
@@ -501,7 +506,7 @@ export default function ReportsIndex({
                                                 {row.result}
                                             </td>
                                             <td className="px-2 py-3 tabular-nums">
-                                                {row.minutes_saved ?? '—'}
+                                                {row.minutes_saved ?? '-'}
                                             </td>
                                         </tr>
                                     ))}

@@ -63,7 +63,7 @@ type Props = {
 };
 
 function displayValue(value: string | null | undefined): string {
-    return value && value.trim() !== '' ? value : '—';
+    return value && value.trim() !== '' ? value : '-';
 }
 
 function DetailRow({
@@ -97,7 +97,7 @@ export default function PlatformBillingTenant({
         ? `${formatMoney(subscription.unit_amount_minor, subscription.currency)} / ${periodLabel}`
         : null;
     const periodRange = subscription
-        ? `${formatDate(subscription.current_period_starts_at, { timeZone: timezone })} – ${formatDate(subscription.current_period_ends_at, { timeZone: timezone })}`
+        ? `${formatDate(subscription.current_period_starts_at, { timeZone: timezone })} to ${formatDate(subscription.current_period_ends_at, { timeZone: timezone })}`
         : null;
 
     return (

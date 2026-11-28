@@ -525,7 +525,7 @@ export default function FixCenterIndex({
                                                                 processing
                                                             }
                                                         >
-                                                            Un-ignore
+                                                            Show again
                                                         </Button>
                                                     )}
                                                 </Form>
@@ -535,15 +535,15 @@ export default function FixCenterIndex({
                                                         [
                                                             [
                                                                 '7_days',
-                                                                '7 days',
+                                                                'for 7 days',
                                                             ],
                                                             [
                                                                 '30_days',
-                                                                '30 days',
+                                                                'for 30 days',
                                                             ],
                                                             [
                                                                 'forever',
-                                                                'Forever',
+                                                                'forever',
                                                             ],
                                                         ] as const
                                                     ).map(([value, label]) => (
@@ -574,7 +574,8 @@ export default function FixCenterIndex({
                                                                             processing
                                                                         }
                                                                     >
-                                                                        Ignore{' '}
+                                                                        Ignore
+                                                                        this{' '}
                                                                         {label}
                                                                     </Button>
                                                                 </>

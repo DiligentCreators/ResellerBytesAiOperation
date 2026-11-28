@@ -114,7 +114,7 @@ export default function CheckoutPage({
                         >
                             You are converting from a free trial. The paid
                             period starts when payment succeeds and is a full{' '}
-                            {period} interval — unused trial days are not
+                            {period} interval. Unused trial days are not
                             credited.
                         </p>
                     )}
@@ -442,7 +442,7 @@ export default function CheckoutPage({
                                     {isDowngrade
                                         ? `Schedule change for ${formatDate(scheduleDate, { timeZone: timezone })}`
                                         : convertingFromTrial
-                                          ? `Subscribe now — ${formatMoney(amountDue, plan.currency)}`
+                                          ? `Subscribe now: ${formatMoney(amountDue, plan.currency)}`
                                           : amountDue === 0
                                             ? 'Confirm upgrade'
                                             : `Pay ${formatMoney(amountDue, plan.currency)}`}

@@ -34,16 +34,17 @@ it('renders the WHMCS addon setup page with download capability props', function
 });
 
 it('documents the WHMCS system cron on the setup page and no longer discourages cron', function () {
-    $source = file_get_contents(resource_path('js/pages/whmcs-addon/setup.tsx'));
+    $setup = file_get_contents(resource_path('js/pages/whmcs-addon/setup.tsx'));
+    $wizard = file_get_contents(resource_path('js/components/connect-wizard.tsx'));
 
-    expect($source)->not->toContain('Do not configure a')
-        ->and($source)->toContain('cron')
-        ->and($source)->toContain('crons/cron.php')
-        ->and($source)->toContain('Tested with WHMCS 8.13')
-        ->and($source)->toContain('Connect WHMCS (step by step)')
-        ->and($source)->toContain('InfoTip')
-        ->and($source)->toContain('helpText.connectionKey')
-        ->and($source)->toContain('helpText.scheduledTask');
+    expect($setup)->not->toContain('Do not configure a')
+        ->and($setup)->toContain('Works with WHMCS 8.13 and newer')
+        ->and($setup)->toContain('Connect WHMCS (step by step)')
+        ->and($setup)->toContain('ConnectWizard')
+        ->and($wizard)->toContain('crons/cron.php')
+        ->and($wizard)->toContain('helpText.connectionKey')
+        ->and($wizard)->toContain('helpText.scheduledTask')
+        ->and($wizard)->toContain('InfoTip');
 });
 
 it('renders the setup page addonVersion from the packaged source when config is drifted', function () {

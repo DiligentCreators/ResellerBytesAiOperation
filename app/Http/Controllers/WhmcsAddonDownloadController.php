@@ -129,7 +129,7 @@ class WhmcsAddonDownloadController extends Controller
     private function installationInstructions(): string
     {
         return <<<'TEXT'
-ResellerBytes AI Operations — WHMCS Addon
+ResellerBytes AI Operations - WHMCS Addon
 =========================================
 
 Compatibility

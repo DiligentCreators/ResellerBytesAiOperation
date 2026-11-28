@@ -65,7 +65,7 @@ export default function PlatformBillingGatewayPage({
                             Payment gateway
                         </h1>
                         <p className="mt-1 text-sm text-muted-foreground">
-                            Status only — secret values are never shown.
+                            Status only. Secret values are never shown.
                         </p>
                     </div>
                     {canManageSettings ? (

@@ -30,7 +30,7 @@ export default function AiSettings(props: Props) {
             <div className="space-y-6">
                 <PageHeader
                     title="AI & addon signing"
-                    description="Configure OpenAI for diagnostic analysis and the Ed25519 key pair used to sign customer WHMCS addon downloads. Values are stored encrypted — no need to edit `.env` for routine changes."
+                    description="Configure OpenAI for diagnostic analysis and the Ed25519 key pair used to sign customer WHMCS addon downloads. Values are stored encrypted, so there is no need to edit `.env` for routine changes."
                 />
 
                 {props.status ? (

@@ -6,7 +6,7 @@ export default function TermsOfService() {
             <Head title="Terms of Service" />
             <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
                 <p className="rounded-md border border-warning/25 bg-warning-soft px-3 py-2 text-sm text-warning-fg">
-                    Placeholder legal text — replace with counsel-approved Terms
+                    Placeholder legal text. Replace with counsel-approved Terms
                     of Service before commercial launch.
                 </p>
                 <h1 className="mt-8 text-3xl font-semibold tracking-tight">

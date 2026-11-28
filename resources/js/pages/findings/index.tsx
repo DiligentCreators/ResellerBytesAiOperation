@@ -42,7 +42,7 @@ const statusFilters = [
     { value: 'open', label: 'To fix' },
     { value: 'in_progress', label: 'In progress' },
     { value: 'resolved', label: 'Fixed' },
-    { value: 'accepted_risk', label: 'Accepted' },
+    { value: 'accepted_risk', label: 'Ignored' },
     { value: 'history', label: 'History' },
 ] as const;
 
@@ -109,7 +109,7 @@ export default function FindingsIndex({ findings, filters, health }: Props) {
                                     {filter.label}
                                 </Button>
                                 <InfoTip
-                                    label="Accepted"
+                                    label="Ignored"
                                     text={helpText.accepted}
                                     side="bottom"
                                 />
@@ -224,7 +224,7 @@ export default function FindingsIndex({ findings, filters, health }: Props) {
                                             />
                                         </td>
                                         <td className="px-4 text-muted-foreground">
-                                            {finding.assignee_name ?? '—'}
+                                            {finding.assignee_name ?? '-'}
                                         </td>
                                     </tr>
                                 ))}

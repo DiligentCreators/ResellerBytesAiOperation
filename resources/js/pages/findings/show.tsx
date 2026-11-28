@@ -187,7 +187,7 @@ export default function FindingShow({
                 </Link>
                 <PageHeader
                     title={finding.title}
-                    description={`${finding.integration_name} · Guided Fix Center — WHMCS stays read-only for this platform`}
+                    description={`${finding.integration_name} · Guided Fix Center. WHMCS stays read-only for this platform`}
                     actions={
                         <div className="flex flex-wrap items-center gap-2">
                             <Button variant="outline" size="sm" asChild>
@@ -427,7 +427,7 @@ export default function FindingShow({
                                         <span className="inline-flex items-center gap-1.5 font-medium">
                                             Status
                                             <InfoTip
-                                                label="Accepted"
+                                                label="Ignored"
                                                 text={helpText.accepted}
                                             />
                                         </span>
@@ -621,7 +621,7 @@ export default function FindingShow({
                             aria-hidden
                         />
                         <h2 className="text-sm font-semibold">
-                            2. Impact — why it matters
+                            2. Impact: why it matters
                         </h2>
                     </div>
                     <p className="text-sm leading-7">
@@ -639,7 +639,7 @@ export default function FindingShow({
                         <StatusBadge status={playbook.change_risk} />
                     </div>
                     <p className="mb-4 text-xs font-medium text-warning-fg">
-                        Manual action in WHMCS only — this platform never writes
+                        Manual action in WHMCS only. This platform never writes
                         to WHMCS or invents free-form repairs.
                     </p>
                     {playbook.safe_steps.length === 0 ? (
@@ -708,7 +708,7 @@ export default function FindingShow({
                         WHMCS admin deep links
                     </h2>
                     <p className="mt-1 text-xs text-muted-foreground">
-                        Path hints only — open them in your WHMCS admin. No
+                        Path hints only. Open them in your WHMCS admin. No
                         secrets are embedded.
                     </p>
                     <ul className="mt-4 space-y-3">

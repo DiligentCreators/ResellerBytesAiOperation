@@ -36,6 +36,7 @@ use App\Http\Controllers\TenantAutoFixSettingsController;
 use App\Http\Controllers\TenantMembershipController;
 use App\Http\Controllers\TenantNotificationController;
 use App\Http\Controllers\TenantSettingsController;
+use App\Http\Controllers\TourController;
 use App\Http\Controllers\Webhooks\KelviqWebhookController;
 use App\Http\Controllers\WhmcsAddonDownloadController;
 use App\Http\Controllers\WhmcsAddonSetupController;
@@ -63,6 +64,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('onboarding/heartbeat-status', [OnboardingController::class, 'heartbeatStatus'])->middleware('throttle:onboarding-heartbeat-status')->name('onboarding.heartbeat-status');
     Route::post('onboarding/first-scan', [OnboardingController::class, 'completeFirstScan'])->middleware('throttle:onboarding-first-scan')->name('onboarding.first-scan');
     Route::post('onboarding/getting-started/dismiss', [OnboardingController::class, 'dismissGettingStarted'])->middleware('throttle:onboarding-getting-started-dismiss')->name('onboarding.getting-started.dismiss');
+    Route::post('tour/complete', [TourController::class, 'complete'])->middleware('throttle:tour-complete')->name('tour.complete');
     Route::get('billing/plans', BillingPlansController::class)->name('billing.plans');
 
     Route::get('tenants/{tenant}/billing/checkout/{plan}', [CheckoutController::class, 'show'])->name('billing.checkout.show');

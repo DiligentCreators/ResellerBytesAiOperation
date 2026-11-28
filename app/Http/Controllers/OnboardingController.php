@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\DiagnosticRun;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\User;
+use App\Models\WhmcsIntegration;
 use App\Services\Audit\AuditEventWriter;
 use App\Services\Tenancy\GettingStartedChecklist;
 use App\Services\Tenancy\OnboardingProgress;
 use App\Services\Tenancy\TenantAccess;
+use App\Support\WhmcsAddonPackageSigner;
+use App\Support\WhmcsAddonVersion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,7 +21,7 @@ use Inertia\Response;
 
 class OnboardingController extends Controller
 {
-    public function show(Request $request, TenantAccess $access, OnboardingProgress $onboardingProgress): Response|RedirectResponse
+    public function show(Request $request, TenantAccess $access, OnboardingProgress $onboardingProgress, WhmcsAddonPackageSigner $signer): Response|RedirectResponse
     {
         $tenant = $this->ownedTenant($request, $access);
         $progress = $onboardingProgress->forTenant($tenant->fresh());
@@ -25,6 +29,13 @@ class OnboardingController extends Controller
         if (! $progress['needed']) {
             return redirect()->route('dashboard');
         }
+
+        $heartbeat = $onboardingProgress->heartbeatStatus($tenant);
+        $zipAvailable = class_exists(\ZipArchive::class);
+        $signingConfigured = $signer->isConfigured();
+        $hasIntegration = WhmcsIntegration::query()->where('tenant_id', $tenant->id)->exists();
+        $hasSnapshot = ($progress['first_scan']['ready'] ?? false) === true
+            || DiagnosticRun::query()->where('tenant_id', $tenant->id)->exists();
 
         return Inertia::render('onboarding/index', [
             'tenant' => [
@@ -39,7 +50,7 @@ class OnboardingController extends Controller
             'steps' => $progress['steps'],
             'currentStep' => $progress['current_step'],
             'firstScan' => $progress['first_scan'],
-            'heartbeat' => $onboardingProgress->heartbeatStatus($tenant),
+            'heartbeat' => $heartbeat,
             'heartbeatStatusUrl' => route('onboarding.heartbeat-status'),
             'timezones' => timezone_identifiers_list(),
             'plansUrl' => route('billing.plans'),
@@ -47,6 +58,15 @@ class OnboardingController extends Controller
             'addonSetupUrl' => route('whmcs-addon.setup'),
             'addonDownloadUrl' => route('whmcs-addon.download'),
             'fixCenterUrl' => route('fix-center.index'),
+            'addonVersion' => WhmcsAddonVersion::packaged(),
+            'downloadAvailable' => $zipAvailable && $signingConfigured,
+            'downloadUnavailableReason' => ! $zipAvailable
+                ? 'PHP ZIP extension must be enabled by the platform before the addon can be downloaded.'
+                : 'Addon download is temporarily unavailable. Contact ResellerBytes support if this continues.',
+            'signingFingerprint' => $signingConfigured ? $signer->fingerprint() : null,
+            'hasIntegration' => $hasIntegration,
+            'hasHeartbeat' => $heartbeat['connected'],
+            'hasSnapshot' => $hasSnapshot,
         ]);
     }
 

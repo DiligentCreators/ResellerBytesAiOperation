@@ -39,7 +39,7 @@ export default function SandboxCheckoutPage({
             <div className="mx-auto max-w-xl space-y-6 p-6 md:p-10">
                 <div className="rounded-lg border border-warning bg-warning-soft p-4">
                     <p className="text-sm font-semibold text-warning-fg">
-                        Sandbox — no real payment
+                        Sandbox: no real payment
                     </p>
                     <p className="mt-1 text-sm text-warning-fg">
                         {isTrial

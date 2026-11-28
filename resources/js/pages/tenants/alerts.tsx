@@ -155,7 +155,7 @@ export default function TenantAlerts({
                                 }}
                             >
                                 <Plus className="size-4" aria-hidden />
-                                Add channel
+                                Add a place to send alerts
                             </Button>
                         ) : null}
                     </div>
@@ -291,9 +291,7 @@ export default function TenantAlerts({
 
                 <section className="rounded-lg border border-border bg-card shadow-xs">
                     <div className="border-b border-border px-5 py-4">
-                        <h2 className="text-sm font-semibold">
-                            Delivery log (last 50)
-                        </h2>
+                        <h2 className="text-sm font-semibold">What was sent</h2>
                     </div>
                     {deliveries.length === 0 ? (
                         <p className="px-5 py-8 text-sm text-muted-foreground">

@@ -223,14 +223,14 @@ export default function HealthTrends({
                                         </td>
                                         <td className="px-4">
                                             {point.metrics
-                                                .overdue_unpaid_count ?? '—'}
+                                                .overdue_unpaid_count ?? '-'}
                                         </td>
                                         <td className="px-4">
                                             {point.metrics.disk_free_percent !=
                                             null
                                                 ? point.metrics
                                                       .disk_free_percent
-                                                : '—'}
+                                                : '-'}
                                         </td>
                                     </tr>
                                 ))}

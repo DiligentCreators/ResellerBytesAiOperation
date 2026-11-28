@@ -16,11 +16,11 @@ describe('formatDate', () => {
         ).toBe('Dec 3, 2026');
     });
 
-    it('falls back to an em dash for empty or invalid values', () => {
-        expect(formatDate(null)).toBe('—');
-        expect(formatDate(undefined)).toBe('—');
-        expect(formatDate('')).toBe('—');
-        expect(formatDate('not-a-date')).toBe('—');
+    it('falls back to Not yet for empty or invalid values', () => {
+        expect(formatDate(null)).toBe('Not yet');
+        expect(formatDate(undefined)).toBe('Not yet');
+        expect(formatDate('')).toBe('Not yet');
+        expect(formatDate('not-a-date')).toBe('Not yet');
     });
 
     it('falls back to UTC for invalid timezones', () => {
@@ -33,7 +33,7 @@ describe('formatDate', () => {
 describe('formatDateTime', () => {
     it('includes a stable en-US short time in UTC by default', () => {
         expect(formatDateTime('2026-12-04T15:30:00Z')).toBe(
-            'Dec 4, 2026, 3:30 PM',
+            'Dec 4, 2026, 3:30 PM UTC',
         );
     });
 });

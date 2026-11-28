@@ -28,7 +28,7 @@ class FindingsWeeklyDigestMail extends Mailable
 
         return new Envelope(
             subject: sprintf(
-                '[%s] Weekly health report — %d active finding%s%s%s',
+                '[%s] Weekly health report: %d active finding%s%s%s',
                 (string) ($this->digest['tenant_name'] ?? 'Workspace'),
                 $open,
                 $open === 1 ? '' : 's',
@@ -71,7 +71,7 @@ class FindingsWeeklyDigestMail extends Mailable
         $lines[] = '<li>Open: '.e((string) (int) ($this->digest['open'] ?? 0)).'</li>';
         $lines[] = '<li>In progress: '.e((string) (int) ($this->digest['in_progress'] ?? 0)).'</li>';
         $lines[] = '<li>Critical (active): '.e((string) (int) ($this->digest['critical'] ?? 0)).'</li>';
-        $lines[] = '<li>Accepted risk: '.e((string) (int) ($this->digest['accepted_risk'] ?? 0)).'</li>';
+        $lines[] = '<li>Ignored: '.e((string) (int) ($this->digest['accepted_risk'] ?? 0)).'</li>';
         $lines[] = '<li>Approved Safe Actions awaiting WHMCS apply: '.e((string) (int) ($this->digest['awaiting_safe_actions'] ?? 0)).'</li>';
         $lines[] = '<li>Applied Safe Actions awaiting verify scan: '.e((string) (int) ($this->digest['needs_recheck'] ?? 0)).'</li>';
         $lines[] = '</ul>';
@@ -96,7 +96,7 @@ class FindingsWeeklyDigestMail extends Mailable
                     $fixUrl = (string) ($finding['fix_url'] ?? '');
                     $ctaLabel = e($ctaResolver->labelFromIssue(is_array($finding) ? $finding : []));
                     if ($fixUrl !== '') {
-                        $lines[] = '<li>'.$title.' ('.$meta.') — <a href="'.e($fixUrl).'">'.$ctaLabel.'</a></li>';
+                        $lines[] = '<li>'.$title.' ('.$meta.') - <a href="'.e($fixUrl).'">'.$ctaLabel.'</a></li>';
                     } else {
                         $lines[] = '<li>'.$title.' ('.$meta.')</li>';
                     }

@@ -321,7 +321,7 @@ return [
         'guided_steps' => [
             'Confirm WHMCS is below 8.13.7 (8.x) or 9.0.8 (9.x) and 2CheckOut is active.',
             'Preferred fix: upgrade to the security baseline patch.',
-            'Official workaround only: deactivate 2CheckOut carefully — deactivation can reassign unpaid invoices to another gateway.',
+            'Official workaround only: deactivate 2CheckOut carefully: deactivation can reassign unpaid invoices to another gateway.',
         ],
         'whmcs_admin_path' => 'Configuration > System Settings > Payment Gateways',
         'priority' => 15,
@@ -437,10 +437,10 @@ return [
         'action_keys' => [],
         'tier_entitlement' => 'fixes.guided',
         'minutes_saved' => 50,
-        'why_it_matters' => 'Orphaned services often require termination or account repair — both high-impact and must stay guided.',
+        'why_it_matters' => 'Orphaned services often require termination or account repair, both high-impact and must stay guided.',
         'guided_steps' => [
             'Inspect each orphan service ID and its client/invoice history.',
-            'Decide whether to re-link, cancel, or terminate — never auto-terminate.',
+            'Decide whether to re-link, cancel, or terminate, never auto-terminate.',
             'Document the chosen remediation before changing production data.',
         ],
         'whmcs_admin_path' => 'Clients > View Products/Services',
@@ -741,7 +741,7 @@ return [
         'guided_steps' => [
             'Identify the target patch for your major line.',
             'Backup files and database; test on staging when possible.',
-            'Apply the official update manually — production upgrades stay guided-only.',
+            'Apply the official update manually. Production upgrades stay guided-only.',
         ],
         'whmcs_admin_path' => 'Utilities > Update WHMCS',
         'priority' => 35,

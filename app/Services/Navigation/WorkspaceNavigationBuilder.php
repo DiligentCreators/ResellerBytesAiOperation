@@ -59,7 +59,7 @@ class WorkspaceNavigationBuilder
                 'title' => 'My WHMCS',
                 'href' => '/integrations',
                 'children' => [
-                    ['title' => 'Connect WHMCS (step by step)', 'href' => '/whmcs-addon/setup'],
+                    ['title' => 'Connect WHMCS', 'href' => '/whmcs-addon/setup'],
                     ['title' => 'Download the addon', 'href' => '/whmcs-addon/download'],
                     ['title' => 'Check history', 'href' => '/diagnostic-runs'],
                 ],

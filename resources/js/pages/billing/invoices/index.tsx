@@ -114,8 +114,8 @@ export default function InvoicesIndex({
                                         <td className="px-4 text-muted-foreground">
                                             {invoice.service_period_starts_at &&
                                             invoice.service_period_ends_at
-                                                ? `${formatDate(invoice.service_period_starts_at, { timeZone: timezone })} – ${formatDate(invoice.service_period_ends_at, { timeZone: timezone })}`
-                                                : '—'}
+                                                ? `${formatDate(invoice.service_period_starts_at, { timeZone: timezone })} to ${formatDate(invoice.service_period_ends_at, { timeZone: timezone })}`
+                                                : '-'}
                                         </td>
                                         <td className="px-4 text-right font-medium tabular-nums">
                                             {formatMoney(

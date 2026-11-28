@@ -58,7 +58,7 @@ const statusLabelMap: Record<string, string> = {
     open: 'To fix',
     in_progress: 'In progress',
     resolved: 'Fixed',
-    accepted_risk: 'Accepted',
+    accepted_risk: 'Ignored',
     still_present: 'Still present',
     latest_not_analyzed: 'Latest not analyzed',
     same_run: 'Same run',

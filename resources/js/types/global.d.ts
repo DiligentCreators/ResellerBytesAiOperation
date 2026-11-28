@@ -20,6 +20,12 @@ declare module '@inertiajs/core' {
                 status?: string | null;
             };
             sidebarOpen: boolean;
+            tour: {
+                completed: boolean;
+                completed_at: string | null;
+                should_auto_start: boolean;
+                variant: 'full' | 'short';
+            };
             navigation: SharedNavigation;
             [key: string]: unknown;
         };

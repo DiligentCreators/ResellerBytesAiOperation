@@ -103,7 +103,7 @@ function UsageBar({
             <div className="flex items-center justify-between text-sm">
                 <span>{label}</span>
                 <span className="text-muted-foreground tabular-nums">
-                    {used}/{limit ?? '—'}
+                    {used}/{limit ?? '-'}
                 </span>
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-muted">
@@ -201,7 +201,7 @@ export default function BillingSettingsPage(props: Props) {
                 </div>
 
                 <section className="rounded-lg border border-border bg-white p-5">
-                    <h2 className="text-base font-semibold">Current plan</h2>
+                    <h2 className="text-base font-semibold">Your plan</h2>
                     {subscription ? (
                         <div className="mt-4 space-y-4 text-sm">
                             <div className="flex flex-wrap items-center gap-2">
@@ -233,7 +233,7 @@ export default function BillingSettingsPage(props: Props) {
                                 </p>
                             ) : (
                                 <p className="text-muted-foreground">
-                                    Renews / period ends:{' '}
+                                    Renews or ends on:{' '}
                                     {formatDate(
                                         subscription.current_period_ends_at,
                                         { timeZone: timezone },
@@ -242,7 +242,7 @@ export default function BillingSettingsPage(props: Props) {
                             )}
                             {subscription.cancel_at_period_end && (
                                 <p className="text-warning-fg">
-                                    Cancels at period end
+                                    Stops after this period
                                 </p>
                             )}
                             <div className="mt-2 flex items-center gap-1.5 text-sm font-medium">
@@ -333,8 +333,8 @@ export default function BillingSettingsPage(props: Props) {
                                                                     processing
                                                                 }
                                                             >
-                                                                Cancel at period
-                                                                end
+                                                                Stop after this
+                                                                period
                                                             </Button>
                                                         )}
                                                     </Form>
@@ -352,7 +352,7 @@ export default function BillingSettingsPage(props: Props) {
                                                             }
                                                             className="bg-primary hover:bg-primary-hover"
                                                         >
-                                                            Resume
+                                                            Keep my plan
                                                         </Button>
                                                     )}
                                                 </Form>
@@ -399,7 +399,7 @@ export default function BillingSettingsPage(props: Props) {
                 </section>
 
                 <section className="rounded-lg border border-border bg-white p-5">
-                    <h2 className="text-base font-semibold">Billing details</h2>
+                    <h2 className="text-base font-semibold">Payment details</h2>
                     <Form
                         action={`/tenants/${tenant.id}/billing/details`}
                         method="put"
@@ -528,11 +528,11 @@ export default function BillingSettingsPage(props: Props) {
                             </tbody>
                         </table>
                     </div>
-                </section>
 
-                <section className="rounded-lg border border-border bg-white p-5">
-                    <h2 className="text-base font-semibold">Payment history</h2>
-                    <div className="mt-4 space-y-2 text-sm">
+                    <h3 className="mt-6 text-sm font-semibold">
+                        Payment history
+                    </h3>
+                    <div className="mt-3 space-y-2 text-sm">
                         {payments.map((payment) => (
                             <div
                                 key={payment.id}

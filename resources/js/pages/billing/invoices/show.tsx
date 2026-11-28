@@ -139,8 +139,8 @@ export default function InvoiceShow({
                             <p className="mt-1 text-sm">
                                 {invoice.service_period_starts_at &&
                                 invoice.service_period_ends_at
-                                    ? `${formatDate(invoice.service_period_starts_at, { timeZone: timezone })} – ${formatDate(invoice.service_period_ends_at, { timeZone: timezone })}`
-                                    : '—'}
+                                    ? `${formatDate(invoice.service_period_starts_at, { timeZone: timezone })} to ${formatDate(invoice.service_period_ends_at, { timeZone: timezone })}`
+                                    : '-'}
                             </p>
                         </div>
                         <div>

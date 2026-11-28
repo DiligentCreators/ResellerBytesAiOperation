@@ -35,6 +35,7 @@ class WhmcsIntegrationController extends Controller
                 'addon_version' => $integration->addon_version,
                 'last_seen_at' => $integration->last_seen_at?->toIso8601String(),
                 'last_heartbeat_at' => $integration->last_heartbeat_at?->toIso8601String(),
+                'last_cron_at' => $integration->last_cron_at?->toIso8601String(),
                 'cron_php_version' => $integration->cron_php_version,
                 'heartbeat_state' => $integration->heartbeat_state ?? WhmcsIntegration::HEARTBEAT_STATE_UNKNOWN,
                 'auto_collect_enabled' => (bool) $integration->auto_collect_enabled,
@@ -77,7 +78,7 @@ class WhmcsIntegrationController extends Controller
         }
 
         return redirect()
-            ->route('integrations.index')
+            ->back(fallback: route('integrations.index'))
             ->with('integration_credentials', [
                 'integration_id' => $result['integration']->id,
                 'secret' => $result['plainTextSecret'],

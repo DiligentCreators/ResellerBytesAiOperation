@@ -307,7 +307,7 @@ class FindingPlaybookBuilder
         ];
 
         if ($safeSteps !== []) {
-            $steps[] = 'Undo only the numbered safe steps you completed — do not apply unrelated “fixes.”';
+            $steps[] = 'Undo only the numbered safe steps you completed. Do not apply unrelated “fixes.”';
         }
 
         return [
@@ -330,7 +330,7 @@ class FindingPlaybookBuilder
     private function checklistText(DiagnosticFinding $finding, array $playbook): string
     {
         $lines = [
-            'WHMCS Ops Copilot — Guided Fix Checklist',
+            'WHMCS Ops Copilot: Guided Fix Checklist',
             'Finding: '.$finding->title,
             'Severity: '.$finding->severity.' | Category: '.$finding->category.' | Change risk: '.$playbook['change_risk'],
             '',
@@ -345,7 +345,7 @@ class FindingPlaybookBuilder
         }
 
         $lines[] = '';
-        $lines[] = 'Safe steps (manual in WHMCS — this platform does not write to WHMCS):';
+        $lines[] = 'Safe steps (manual in WHMCS. This platform does not write to WHMCS):';
 
         if ($playbook['safe_steps'] === []) {
             $lines[] = '- Review the evidence and confirm next steps with your team.';

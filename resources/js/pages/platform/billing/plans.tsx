@@ -576,8 +576,8 @@ export default function PlatformPlansPage({
                         )}
                         {!canManage && (
                             <p className="mt-2 text-sm text-muted-foreground">
-                                Read-only — you need permission to manage
-                                billing settings to edit plans.
+                                Read-only. You need permission to manage billing
+                                settings to edit plans.
                             </p>
                         )}
                     </div>

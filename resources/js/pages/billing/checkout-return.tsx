@@ -44,14 +44,14 @@ export default function CheckoutReturnPage({
 
     const body = declined
         ? (declineMessage ??
-          "Your payment was declined. You haven't been charged — please try again or use a different payment method.")
+          "Your payment was declined. You haven't been charged. Please try again or use a different payment method.")
         : isTrial
           ? (successMessage ??
             (trialEndsLabel
-                ? `Trial started, ends ${trialEndsLabel}. Card required — you will not be charged until the trial ends.`
-                : 'Trial started. Card required — you will not be charged until the trial ends.'))
+                ? `Trial started, ends ${trialEndsLabel}. Card required. You will not be charged until the trial ends.`
+                : 'Trial started. Card required. You will not be charged until the trial ends.'))
           : processing
-            ? 'Your checkout completed on the payment provider. We activate your plan only after the signed webhook arrives — this page does not turn access on by itself.'
+            ? 'Your checkout completed on the payment provider. We activate your plan only after the signed webhook arrives. This page does not turn access on by itself.'
             : 'Your invoice is marked paid and entitlements should be active.';
 
     return (
