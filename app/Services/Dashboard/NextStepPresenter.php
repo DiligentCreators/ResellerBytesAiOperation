@@ -75,7 +75,7 @@ class NextStepPresenter
             return [
                 'key' => 'connect_whmcs',
                 'title' => 'Connect your WHMCS',
-                'description' => 'Download the add-on, create a connection key, and paste it on your server. About 10 minutes.',
+                'description' => '5 steps: download the addon, create your connection, put the file on your server and activate the addon, add the WHMCS cron every 5 minutes, then wait for first contact. About 10 minutes.',
                 'cta_label' => 'Connect WHMCS',
                 'cta_href' => '/integrations',
             ];

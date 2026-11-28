@@ -28,7 +28,7 @@ export const tourSteps: TourStep[] = [
         id: 'nav-my-whmcs',
         target: '[data-tour="nav-my-whmcs"]',
         title: 'My WHMCS',
-        body: 'Connect your WHMCS here. You download a small add-on and paste one key. About 10 minutes.',
+        body: 'Connect your WHMCS here. Follow the 5-step setup. Takes about 10 minutes.',
     },
     {
         id: 'connection-badge',

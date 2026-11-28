@@ -234,7 +234,7 @@ class FindingContinuityService
         $this->workflow->update($finding, $actor, [
             'status' => DiagnosticFinding::STATUS_IN_PROGRESS,
             'assignee_user_id' => $finding->assignee_user_id ?? $actor->id,
-            'status_note' => 'Applied; waiting for verify scan after Safe Action '.$actionKey.'.',
+            'status_note' => 'Fix applied, checking it worked after Safe Action '.$actionKey.'.',
         ]);
     }
 

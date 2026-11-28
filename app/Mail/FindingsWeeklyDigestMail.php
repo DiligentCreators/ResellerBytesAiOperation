@@ -32,7 +32,7 @@ class FindingsWeeklyDigestMail extends Mailable
                 (string) ($this->digest['tenant_name'] ?? 'Workspace'),
                 $open,
                 $open === 1 ? '' : 's',
-                $awaiting > 0 ? sprintf(', %d Safe Action%s awaiting apply', $awaiting, $awaiting === 1 ? '' : 's') : '',
+                $awaiting > 0 ? sprintf(', %d Safe Action%s waiting to be applied or checked', $awaiting, $awaiting === 1 ? '' : 's') : '',
                 $scoreLabel,
             ),
         );
@@ -72,8 +72,8 @@ class FindingsWeeklyDigestMail extends Mailable
         $lines[] = '<li>In progress: '.e((string) (int) ($this->digest['in_progress'] ?? 0)).'</li>';
         $lines[] = '<li>Critical (active): '.e((string) (int) ($this->digest['critical'] ?? 0)).'</li>';
         $lines[] = '<li>Ignored: '.e((string) (int) ($this->digest['accepted_risk'] ?? 0)).'</li>';
-        $lines[] = '<li>Approved Safe Actions awaiting WHMCS apply: '.e((string) (int) ($this->digest['awaiting_safe_actions'] ?? 0)).'</li>';
-        $lines[] = '<li>Applied Safe Actions awaiting verify scan: '.e((string) (int) ($this->digest['needs_recheck'] ?? 0)).'</li>';
+        $lines[] = '<li>Approved Safe Actions waiting to be applied or checked: '.e((string) (int) ($this->digest['awaiting_safe_actions'] ?? 0)).'</li>';
+        $lines[] = '<li>Fix applied, checking it worked: '.e((string) (int) ($this->digest['needs_recheck'] ?? 0)).'</li>';
         $lines[] = '</ul>';
 
         $topOpen = is_array($this->digest['top_open_issues'] ?? null) ? $this->digest['top_open_issues'] : [];
@@ -116,7 +116,7 @@ class FindingsWeeklyDigestMail extends Mailable
             }
 
             if ((int) ($this->digest['needs_recheck'] ?? 0) > 0) {
-                $lines[] = '<p>Some remediations were applied but still need a verify scan before the finding can clear.</p>';
+                $lines[] = '<p>Some fixes were applied and we are still checking they worked before the finding can clear.</p>';
             }
         }
 
