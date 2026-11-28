@@ -274,8 +274,8 @@ export default function FindingShow({
                         {blocked_safe_action_keys.length > 0 ? (
                             <p className="mt-3 text-sm text-warning-fg">
                                 A Safe Action for this issue is already in
-                                progress (awaiting apply or verify). Finish that
-                                cycle before requesting again.
+                                progress (waiting to be applied or checked).
+                                Finish that cycle before requesting again.
                             </p>
                         ) : null}
                         {(finding.affected_ids?.length ?? 0) > 0 ? (

@@ -35,7 +35,7 @@ export default function WhmcsAddonSetup({
             <div className="space-y-6">
                 <PageHeader
                     title="Connect WHMCS (step by step)"
-                    description="3 steps: download, create your connection key, paste it on your server. Takes about 10 minutes."
+                    description="5 steps: download the addon, create your connection, put the file on your server and activate the addon, add the WHMCS cron every 5 minutes, then wait for first contact. Takes about 10 minutes."
                 />
 
                 <section className="rounded-lg border border-border bg-card p-5 shadow-xs">

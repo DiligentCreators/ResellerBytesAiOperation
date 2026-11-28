@@ -420,8 +420,10 @@ export default function OnboardingIndex({
                 {currentStep === 'whmcs' && (
                     <div className="flex flex-col gap-5">
                         <p className="text-sm text-muted-foreground">
-                            3 steps: download, create your connection key, paste
-                            it on your server. Takes about 10 minutes.
+                            5 steps: download the addon, create your connection,
+                            put the file on your server and activate the addon,
+                            add the WHMCS cron every 5 minutes, then wait for
+                            first contact. Takes about 10 minutes.
                         </p>
 
                         {!twoFactorEnabled ? (

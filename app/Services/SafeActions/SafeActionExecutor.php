@@ -291,7 +291,7 @@ class SafeActionExecutor
                 'instructions' => [
                     'Open Addons → ResellerBytes AI Operations in WHMCS.',
                     'Click “Apply approved Safe Actions”.',
-                    'After apply, the addon submits a verify scan. The finding clears only when runtime proof matches.',
+                    'After it applies, we check that it worked. The finding clears only when the next check shows the issue is gone.',
                 ],
                 'lifecycle' => ['approve', 'apply', 'verify', 'cleared_or_still_present'],
                 'addon_path' => 'addonmodules.php?module=resellerbytes_ai_ops',

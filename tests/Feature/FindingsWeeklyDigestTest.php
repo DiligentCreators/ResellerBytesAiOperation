@@ -75,7 +75,7 @@ it('builds a weekly digest payload for a tenant', function () {
     $mailable = new FindingsWeeklyDigestMail($digest);
     expect($mailable->envelope()->subject)->toContain('1 active finding')
         ->and($mailable->render())->toContain('TLS cipher suite outdated')
-        ->and($mailable->render())->toContain('awaiting verify scan');
+        ->and($mailable->render())->toContain('Fix applied, checking it worked');
 });
 
 it('sends weekly digests through platform mail for owner admin and operator roles only', function () {

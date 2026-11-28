@@ -396,13 +396,13 @@ export default function SafeActionShow({
                 {execution.status === 'completed' ? (
                     <section className="rounded-lg border border-warning/20 bg-warning-soft/40 p-5 shadow-xs">
                         <h2 className="text-sm font-semibold">
-                            Applied, waiting for verify
+                            Fix applied, checking it worked
                         </h2>
                         <p className="mt-2 text-sm text-muted-foreground">
-                            The allowlisted change was applied, but runtime
-                            proof is not confirmed yet. Keep the finding in
-                            progress until a verify scan shows the issue is
-                            gone. Do not request the same Safe Action again.
+                            The change was applied, but we have not confirmed it
+                            worked yet. Keep the finding in progress until a
+                            check shows the issue is gone. Do not request the
+                            same Safe Action again.
                         </p>
                     </section>
                 ) : null}
@@ -411,7 +411,7 @@ export default function SafeActionShow({
                 execution.result?.late === true ? (
                     <section className="rounded-lg border border-border bg-card p-5 shadow-xs">
                         <h2 className="text-sm font-semibold">
-                            Late addon results
+                            Late results from WHMCS
                         </h2>
                         <p className="mt-2 text-xs text-muted-foreground">
                             Recorded after cancel/reject · latest{' '}

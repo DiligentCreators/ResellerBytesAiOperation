@@ -309,24 +309,52 @@ export default function FixCenterIndex({
                 ) : null}
 
                 <div className="flex flex-wrap gap-2">
-                    {tabs.map((tab) => (
-                        <Button
-                            key={tab.value}
-                            type="button"
-                            size="sm"
-                            variant={
-                                filters.tab === tab.value
-                                    ? 'default'
-                                    : 'outline'
-                            }
-                            onClick={() => setTab(tab.value)}
-                        >
-                            {tab.label}
-                            <span className="ml-1 text-xs tabular-nums opacity-80">
-                                {counts[tab.value]}
-                            </span>
-                        </Button>
-                    ))}
+                    {tabs.map((tab) =>
+                        tab.value === 'ignored' ? (
+                            <div
+                                key={tab.value}
+                                className="inline-flex items-center gap-1"
+                            >
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant={
+                                        filters.tab === tab.value
+                                            ? 'default'
+                                            : 'outline'
+                                    }
+                                    onClick={() => setTab(tab.value)}
+                                >
+                                    {tab.label}
+                                    <span className="ml-1 text-xs tabular-nums opacity-80">
+                                        {counts[tab.value]}
+                                    </span>
+                                </Button>
+                                <InfoTip
+                                    label="Ignored"
+                                    text={helpText.accepted}
+                                    side="bottom"
+                                />
+                            </div>
+                        ) : (
+                            <Button
+                                key={tab.value}
+                                type="button"
+                                size="sm"
+                                variant={
+                                    filters.tab === tab.value
+                                        ? 'default'
+                                        : 'outline'
+                                }
+                                onClick={() => setTab(tab.value)}
+                            >
+                                {tab.label}
+                                <span className="ml-1 text-xs tabular-nums opacity-80">
+                                    {counts[tab.value]}
+                                </span>
+                            </Button>
+                        ),
+                    )}
                 </div>
 
                 {entitlements.fixes_bulk &&
@@ -746,7 +774,7 @@ export default function FixCenterIndex({
                                 <SheetTitle className="flex items-center gap-1.5">
                                     {activeIssue.fix_state ===
                                     'awaiting_verification'
-                                        ? 'Fix applied - awaiting verification'
+                                        ? 'Fix applied, checking it worked'
                                         : 'Fix it for me'}
                                     {activeIssue.fix_state !==
                                     'awaiting_verification' ? (
@@ -759,7 +787,7 @@ export default function FixCenterIndex({
                                 <SheetDescription>
                                     {activeIssue.fix_state ===
                                     'awaiting_verification'
-                                        ? 'The fix was applied. Waiting for the next scan to verify.'
+                                        ? 'The fix was applied. We are checking it worked.'
                                         : 'Preview what will change, approve, then watch status until verified.'}{' '}
                                     <Link
                                         href={`/findings/${activeIssue.id}`}
@@ -895,8 +923,7 @@ export default function FixCenterIndex({
                                       'awaiting_verification' &&
                                   activeIssue.awaiting_verification_safe_action ? (
                                     <p className="text-sm text-muted-foreground">
-                                        Fix applied, waiting for the next scan
-                                        to verify.{' '}
+                                        Fix applied, checking it worked.{' '}
                                         <Link
                                             href={
                                                 activeIssue
