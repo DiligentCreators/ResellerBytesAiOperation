@@ -74,7 +74,7 @@ class FindingRecheckComparer
         if ($match === null) {
             return [
                 'status' => 'absent',
-                'message' => 'This finding fingerprint is not present on the newest analyzed snapshot. Verification looks clear — mark resolved if you confirmed the fix.',
+                'message' => 'This finding fingerprint is not present on the newest analyzed snapshot. Verification looks clear. Mark resolved if you confirmed the fix.',
                 'latest_run' => $latestPayload,
                 'matched_finding' => null,
             ];

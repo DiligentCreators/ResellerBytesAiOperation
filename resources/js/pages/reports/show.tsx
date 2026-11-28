@@ -65,7 +65,7 @@ export default function ReportShow({ tenant, report }: Props) {
                     description={
                         report.type === 'monthly_value' && report.period_label
                             ? `${tenant.name} · ${report.period_label}`
-                            : `${tenant.name} · ${formatDate(report.period_start, { timeZone: timezone })} – ${formatDate(report.period_end, { timeZone: timezone })}`
+                            : `${tenant.name} · ${formatDate(report.period_start, { timeZone: timezone })} to ${formatDate(report.period_end, { timeZone: timezone })}`
                     }
                     actions={
                         <div className="flex flex-wrap gap-2 print:hidden">
@@ -83,7 +83,7 @@ export default function ReportShow({ tenant, report }: Props) {
                                         size="sm"
                                         disabled={processing}
                                     >
-                                        Resend to me
+                                        Email me this report
                                     </Button>
                                 )}
                             </Form>
@@ -92,7 +92,7 @@ export default function ReportShow({ tenant, report }: Props) {
                                 size="sm"
                                 onClick={() => window.print()}
                             >
-                                Print
+                                Print or save as PDF
                             </Button>
                         </div>
                     }

@@ -432,7 +432,7 @@ it('renders a stored value report via reports:render-value-report without sendin
 
     $expectedPlain = 'Nov 21, 2026 - Nov 22, 2027';
     $expectedSubject = sprintf(
-        '[%s] Your monthly value report — %d issues fixed',
+        '[%s] Your monthly value report: %d issues fixed',
         $workspace['tenant']->name,
         2,
     );

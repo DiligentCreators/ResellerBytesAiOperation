@@ -92,7 +92,7 @@ class PruneExpiredDiagnosticRecords extends Command
         $this->line('Candidate records inspected: '.$ids->count());
 
         if (! $execute) {
-            $this->warn('DRY RUN ONLY — no records were deleted. Use --execute only after deployment gates are approved.');
+            $this->warn('DRY RUN ONLY - no records were deleted. Use --execute only after deployment gates are approved.');
             $this->line('Eligible diagnostic runs: '.$eligible);
 
             return self::SUCCESS;

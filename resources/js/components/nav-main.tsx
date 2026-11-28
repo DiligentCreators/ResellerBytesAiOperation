@@ -13,6 +13,16 @@ import { useCurrentUrl } from '@/hooks/use-current-url';
 import { cn } from '@/lib/utils';
 import type { NavChildItem, NavItem } from '@/types';
 
+const PARENT_TOUR_KEYS: Record<string, string> = {
+    'My WHMCS': 'nav-my-whmcs',
+    'Fix issues': 'nav-fix-issues',
+    Reports: 'nav-reports',
+};
+
+function childTourKey(title: string): string | undefined {
+    return title.includes('Alerts') ? 'nav-alerts' : undefined;
+}
+
 function childPath(href: string): string {
     return href.split('#')[0] ?? href;
 }
@@ -85,7 +95,11 @@ export function NavMain({
                                         'bg-white text-foreground shadow-xs ring-1 ring-border dark:bg-card',
                                 )}
                             >
-                                <Link href={item.href} prefetch>
+                                <Link
+                                    href={item.href}
+                                    prefetch
+                                    data-tour={PARENT_TOUR_KEYS[item.title]}
+                                >
                                     {item.icon && (
                                         <item.icon
                                             className={cn(
@@ -139,6 +153,9 @@ export function NavMain({
                                                                                 href={
                                                                                     nested.href
                                                                                 }
+                                                                                data-tour={childTourKey(
+                                                                                    nested.title,
+                                                                                )}
                                                                             >
                                                                                 <span>
                                                                                     {
@@ -169,7 +186,12 @@ export function NavMain({
                                                     isActive={childActive}
                                                     size="sm"
                                                 >
-                                                    <Link href={child.href}>
+                                                    <Link
+                                                        href={child.href}
+                                                        data-tour={childTourKey(
+                                                            child.title,
+                                                        )}
+                                                    >
                                                         <span>
                                                             {child.title}
                                                         </span>

@@ -151,7 +151,7 @@ export default function SafeActionsIndex({
                                     <span className="font-medium text-foreground">
                                         {action.label}
                                     </span>
-                                    {' — '}
+                                    {': '}
                                     {action.description}
                                     {action.requires_password_confirm
                                         ? ' Requires password confirm + 2FA.'
@@ -230,7 +230,7 @@ export default function SafeActionsIndex({
                                             />
                                         </td>
                                         <td className="px-4 text-muted-foreground">
-                                            {execution.requester_name ?? '—'}
+                                            {execution.requester_name ?? '-'}
                                         </td>
                                     </tr>
                                 ))}

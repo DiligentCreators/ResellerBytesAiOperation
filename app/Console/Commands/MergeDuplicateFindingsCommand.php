@@ -39,7 +39,7 @@ class MergeDuplicateFindingsCommand extends Command
         }
 
         if (! $apply) {
-            $this->warn('DRY RUN — no findings will be resolved. Pass --apply to merge duplicates.');
+            $this->warn('DRY RUN - no findings will be resolved. Pass --apply to merge duplicates.');
         }
 
         $result = $merger->merge($tenantId, $integrationId, $apply);

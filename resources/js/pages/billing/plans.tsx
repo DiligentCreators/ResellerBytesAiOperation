@@ -144,7 +144,7 @@ export default function BillingPlans({
                             , {currentTrial.days_remaining}{' '}
                             {currentTrial.days_remaining === 1 ? 'day' : 'days'}{' '}
                             left on {currentTrial.plan_name}. Choose any plan to
-                            subscribe now — the paid period starts at payment.
+                            subscribe now. The paid period starts at payment.
                         </p>
                     </div>
                 )}

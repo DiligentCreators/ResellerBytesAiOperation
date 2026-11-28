@@ -79,7 +79,7 @@ export default function TenantMemberships({
                             aria-hidden
                         />
                         <h2 className="text-sm font-semibold">
-                            Invite a member
+                            Invite someone
                         </h2>
                     </div>
                     <Form
@@ -197,7 +197,7 @@ export default function TenantMemberships({
                                                                 )
                                                             }
                                                         >
-                                                            Suspend
+                                                            Pause access
                                                         </Button>
                                                         <Button
                                                             type="button"
@@ -209,7 +209,7 @@ export default function TenantMemberships({
                                                                 )
                                                             }
                                                         >
-                                                            Revoke
+                                                            Remove
                                                         </Button>
                                                     </>
                                                 )}

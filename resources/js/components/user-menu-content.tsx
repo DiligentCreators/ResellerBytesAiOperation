@@ -1,11 +1,12 @@
 import { Link, router } from '@inertiajs/react';
-import { LogOut, Settings } from 'lucide-react';
+import { Compass, LogOut, Settings } from 'lucide-react';
 import {
     DropdownMenuGroup,
     DropdownMenuItem,
     DropdownMenuLabel,
     DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
+import { requestProductTour } from '@/components/product-tour-host';
 import { UserInfo } from '@/components/user-info';
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
 import { logout } from '@/routes';
@@ -22,6 +23,11 @@ export function UserMenuContent({ user }: Props) {
     const handleLogout = () => {
         cleanup();
         router.flushAll();
+    };
+
+    const handleTakeTour = () => {
+        cleanup();
+        requestProductTour();
     };
 
     return (
@@ -43,6 +49,14 @@ export function UserMenuContent({ user }: Props) {
                         <Settings className="mr-2" />
                         Settings
                     </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                    className="cursor-pointer"
+                    onSelect={handleTakeTour}
+                    data-testid="take-the-tour"
+                >
+                    <Compass className="mr-2" />
+                    Take the tour
                 </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />

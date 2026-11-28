@@ -43,8 +43,8 @@ class PricingController extends Controller
                     'answer' => 'Yes. Toggle monthly or yearly on this page before checkout. Some plans may offer only one interval.',
                 ],
                 [
-                    'question' => 'WHMCS already shows this — why pay?',
-                    'answer' => 'WHMCS shows per-install signals. We correlate and prioritize across installs, bind AI to evidence, track closure, and run weekly digests — the ops workflow WHMCS does not productize.',
+                    'question' => 'WHMCS already shows this, why pay?',
+                    'answer' => 'WHMCS shows per-install signals. We correlate and prioritize across installs, bind AI to evidence, track closure, and run weekly digests, the ops workflow WHMCS does not productize.',
                 ],
                 [
                     'question' => 'Will AI break our WHMCS?',

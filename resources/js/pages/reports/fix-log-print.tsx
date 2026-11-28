@@ -39,7 +39,7 @@ export default function FixLogPrint({ tenant, generated_at, rows }: Props) {
 
     return (
         <>
-            <Head title={`Fix log — ${tenant.name}`} />
+            <Head title={`Fix log: ${tenant.name}`} />
             <div className="mx-auto max-w-5xl bg-white p-8 text-foreground print:p-0">
                 <h1 className="text-2xl font-bold">Fix log</h1>
                 <p className="mt-1 text-sm text-muted-foreground">
@@ -71,10 +71,10 @@ export default function FixLogPrint({ tenant, generated_at, rows }: Props) {
                                     {formatDateTime(row.date, timezone)}
                                 </td>
                                 <td className="py-2 pr-3">
-                                    {row.installation ?? '—'}
+                                    {row.installation ?? '-'}
                                 </td>
                                 <td className="py-2 pr-3">
-                                    {row.issue ?? '—'}
+                                    {row.issue ?? '-'}
                                 </td>
                                 <td className="py-2 pr-3">
                                     {row.mode.replace('_', '-')}
@@ -83,7 +83,7 @@ export default function FixLogPrint({ tenant, generated_at, rows }: Props) {
                                     <div className="space-y-0.5">
                                         <p>
                                             {row.decision_label}{' '}
-                                            {row.decided_by ?? '—'}
+                                            {row.decided_by ?? '-'}
                                         </p>
                                         {row.rejection_reason ? (
                                             <p className="text-xs text-muted-foreground">
@@ -94,7 +94,7 @@ export default function FixLogPrint({ tenant, generated_at, rows }: Props) {
                                 </td>
                                 <td className="py-2 pr-3">{row.result}</td>
                                 <td className="py-2 tabular-nums">
-                                    {row.minutes_saved ?? '—'}
+                                    {row.minutes_saved ?? '-'}
                                 </td>
                             </tr>
                         ))}

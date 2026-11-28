@@ -56,7 +56,7 @@ export default function PlatformBillingIndex({
                         </h1>
                         {pricesArePlaceholders && (
                             <p className="mt-2 text-sm text-warning-fg">
-                                Plan prices are placeholder seed values — edit
+                                Plan prices are placeholder seed values. Edit
                                 them before launch.
                             </p>
                         )}
@@ -213,7 +213,7 @@ export default function PlatformBillingIndex({
                                                 {subscription.tenant.name}
                                             </Link>
                                         ) : (
-                                            '—'
+                                            '-'
                                         )}
                                     </td>
                                     <td className="capitalize">
@@ -261,7 +261,7 @@ export default function PlatformBillingIndex({
                                     <td className="py-2 text-primary tabular-nums">
                                         {invoice.invoice_number}
                                     </td>
-                                    <td>{invoice.tenant?.name ?? '—'}</td>
+                                    <td>{invoice.tenant?.name ?? '-'}</td>
                                     <td>
                                         <StatusBadge status={invoice.status} />
                                     </td>

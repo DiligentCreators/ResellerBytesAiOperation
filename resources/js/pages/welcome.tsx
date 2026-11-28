@@ -26,7 +26,7 @@ const steps = [
     {
         icon: Wrench,
         title: 'Review recommended fixes',
-        body: 'Recommendations stay advisory. Your team decides what to change — nothing is applied automatically.',
+        body: 'Recommendations stay advisory. Your team decides what to change, nothing is applied automatically.',
     },
 ];
 
@@ -88,7 +88,7 @@ export default function Welcome() {
                         human-reviewed fixes
                     </h1>
                     <p className="mt-5 max-w-2xl text-lg text-muted-foreground">
-                        A calm operations workspace for reseller hosting teams —
+                        A calm operations workspace for reseller hosting teams,
                         evidence-backed diagnostics without automatic changes to
                         production services.
                     </p>
@@ -198,8 +198,8 @@ export default function Welcome() {
                         modules (for example provisioning and registrar
                         workflows) remain outside the mutation path. We do not
                         claim certifications or publish invented compliance
-                        badges here — treat this as a product safety posture,
-                        not a marketing claim.
+                        badges here. Treat this as a product safety posture, not
+                        a marketing claim.
                     </p>
                 </div>
             </section>

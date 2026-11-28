@@ -40,8 +40,8 @@ class ReportTenantBillingOperations extends Command
         $this->table(
             ['Queue', 'Pending due', 'Stale processing', 'Dead-lettered', 'Retry exhausted', 'Oldest due age (s)'],
             [
-                ['Webhook inbox', $report['webhooks']['pending_due'], $report['webhooks']['stale_processing'], $report['webhooks']['dead_lettered'], $report['webhooks']['retry_exhausted'], $report['webhooks']['oldest_due_age_seconds'] ?? '—'],
-                ['Transactional outbox', $report['outbox']['pending_due'], $report['outbox']['stale_processing'], $report['outbox']['dead_lettered'], $report['outbox']['retry_exhausted'], $report['outbox']['oldest_due_age_seconds'] ?? '—'],
+                ['Webhook inbox', $report['webhooks']['pending_due'], $report['webhooks']['stale_processing'], $report['webhooks']['dead_lettered'], $report['webhooks']['retry_exhausted'], $report['webhooks']['oldest_due_age_seconds'] ?? '-'],
+                ['Transactional outbox', $report['outbox']['pending_due'], $report['outbox']['stale_processing'], $report['outbox']['dead_lettered'], $report['outbox']['retry_exhausted'], $report['outbox']['oldest_due_age_seconds'] ?? '-'],
             ],
         );
 

@@ -18,6 +18,7 @@ import { EmptyState } from '@/components/empty-state';
 import { HealthSparkline } from '@/components/health-sparkline';
 import { InfoTip } from '@/components/info-tip';
 import { PageHeader } from '@/components/page-header';
+import { requestProductTour } from '@/components/product-tour-host';
 import { SeverityBadge } from '@/components/severity-badge';
 import { StatCard } from '@/components/stat-card';
 import { StatusBadge } from '@/components/status-badge';
@@ -198,6 +199,14 @@ export default function Dashboard({
                     description={`Good to see you, ${firstName}. Read-only health visibility for your WHMCS.`}
                     actions={
                         <div className="flex flex-wrap gap-2">
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                onClick={requestProductTour}
+                                data-testid="dashboard-take-the-tour"
+                            >
+                                Take the tour
+                            </Button>
                             <Button variant="outline" asChild>
                                 <Link href="/reports/trends">
                                     Progress over time
@@ -217,6 +226,7 @@ export default function Dashboard({
                     <section
                         className="rounded-lg border border-brand/30 bg-brand-50/70 p-5 shadow-xs dark:bg-brand/10"
                         data-testid="next-step-card"
+                        data-tour="next-step"
                         data-next-step={nextStep.key}
                         aria-labelledby="next-step-title"
                     >
@@ -428,7 +438,7 @@ export default function Dashboard({
                 ) : null}
 
                 <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                    <Card>
+                    <Card data-tour="health-score">
                         <CardHeader className="pb-2">
                             <div className="flex items-start justify-between gap-2">
                                 <div>
@@ -667,7 +677,10 @@ export default function Dashboard({
                                 />
                             </div>
                         </CardHeader>
-                        <CardContent className="space-y-3 pt-0">
+                        <CardContent
+                            className="space-y-3 pt-0"
+                            data-tour="connection-badge"
+                        >
                             {installations.length === 0 ? (
                                 <p className="text-sm text-muted-foreground">
                                     No installations connected yet.
@@ -765,33 +778,33 @@ export default function Dashboard({
 
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     <StatCard
-                        label="Active integrations"
+                        label="Connected WHMCS"
                         value={stats.active_integrations}
                         description="Connected WHMCS installations"
                         icon={Server}
                     />
                     <StatCard
-                        label="Diagnostic runs"
+                        label="Health checks"
                         value={stats.total_runs}
-                        description="Snapshots received by the platform"
+                        description="Each check of your WHMCS"
                         icon={Activity}
                     />
                     <StatCard
-                        label="Open findings"
+                        label="Issues to fix"
                         value={stats.open_findings}
-                        description="Issues awaiting review"
+                        description="Problems waiting for you"
                         icon={AlertTriangle}
                     />
                     <StatCard
-                        label="Safe Actions awaiting apply"
+                        label="Fixes waiting for you"
                         value={stats.awaiting_safe_actions ?? 0}
-                        description="Approved remediations waiting in the WHMCS addon"
+                        description="Approved fixes waiting in WHMCS"
                         icon={ShieldAlert}
                     />
                     <StatCard
-                        label="Applied, needs verify"
+                        label="Fixed, checking again"
                         value={stats.needs_recheck ?? 0}
-                        description="Applied remediations waiting for runtime proof"
+                        description="Waiting for proof the fix worked"
                         icon={ShieldAlert}
                     />
                 </div>
@@ -919,7 +932,7 @@ export default function Dashboard({
                         <CardContent className="space-y-4">
                             <div>
                                 <p className="text-xs font-medium text-muted-foreground">
-                                    Open findings
+                                    Issues to fix
                                 </p>
                                 <div className="mt-1 flex items-center gap-2">
                                     <StatusBadge status="open" tone="warning" />

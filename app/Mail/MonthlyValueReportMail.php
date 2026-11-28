@@ -27,7 +27,7 @@ class MonthlyValueReportMail extends Mailable
     {
         return new Envelope(
             subject: sprintf(
-                '[%s] Your monthly value report — %d issues fixed',
+                '[%s] Your monthly value report: %d issues fixed',
                 (string) ($this->summary['tenant_name'] ?? 'Workspace'),
                 (int) ($this->summary['issues_fixed'] ?? 0),
             ),

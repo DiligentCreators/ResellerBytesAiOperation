@@ -18,7 +18,7 @@ const valueBullets = [
     {
         icon: CheckCircle2,
         title: 'Evidence-backed findings',
-        body: 'Sanitized snapshots only — no customer PII or payment data.',
+        body: 'Sanitized snapshots only. No customer PII or payment data.',
     },
 ];
 
@@ -67,8 +67,8 @@ export default function AuthSplitLayout({
                         </p>
                         <p className="mt-3 text-sm text-muted-foreground">
                             Connect to WHMCS, find configuration errors, and get
-                            human-reviewed fix recommendations — without
-                            changing production services.
+                            human-reviewed fix recommendations, without changing
+                            production services.
                         </p>
                         <div className="mt-5 grid grid-cols-3 gap-3">
                             {['Integrations', 'Findings', 'Runs'].map(
@@ -82,10 +82,10 @@ export default function AuthSplitLayout({
                                         </p>
                                         <p className="mt-1 text-lg font-semibold tabular-nums">
                                             {index === 0
-                                                ? '—'
+                                                ? '-'
                                                 : index === 1
-                                                  ? '—'
-                                                  : '—'}
+                                                  ? '-'
+                                                  : '-'}
                                         </p>
                                     </div>
                                 ),

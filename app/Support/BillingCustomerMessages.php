@@ -11,7 +11,7 @@ use DateTimeInterface;
  */
 final class BillingCustomerMessages
 {
-    public const PAYMENT_DECLINED = 'Your payment was declined. You haven\'t been charged — please try again or use a different payment method.';
+    public const PAYMENT_DECLINED = 'Your payment was declined. You haven\'t been charged. Please try again or use a different payment method.';
 
     public const PAYMENT_APPROVED = 'Payment approved. Your subscription is active.';
 
@@ -29,7 +29,7 @@ final class BillingCustomerMessages
 
     public const CHECKOUT_ALREADY_SUBSCRIBED = 'This workspace already has an active subscription. Use Change plan from Billing settings to upgrade or switch period.';
 
-    public const CHECKOUT_TRIAL_REQUIRES_PAID = 'Your workspace is on a free trial. Subscribe now to start a paid plan — trial time is not credited toward the paid period.';
+    public const CHECKOUT_TRIAL_REQUIRES_PAID = 'Your workspace is on a free trial. Subscribe now to start a paid plan. Trial time is not credited toward the paid period.';
 
     public const CHECKOUT_PLAN_UNCHANGED = 'You are already on this plan and billing period.';
 

@@ -1,12 +1,7 @@
 import { Form, Head, Link, router, usePage } from '@inertiajs/react';
-import {
-    CheckCircle2,
-    Circle,
-    Download,
-    LoaderCircle,
-    Server,
-} from 'lucide-react';
+import { CheckCircle2, Circle, LoaderCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { ConnectWizard } from '@/components/connect-wizard';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -61,6 +56,13 @@ type Props = {
     addonSetupUrl: string;
     addonDownloadUrl: string;
     fixCenterUrl: string;
+    addonVersion: string;
+    downloadAvailable: boolean;
+    downloadUnavailableReason: string;
+    signingFingerprint: string | null;
+    hasIntegration: boolean;
+    hasHeartbeat: boolean;
+    hasSnapshot: boolean;
 };
 
 function StepMarker({ done, label }: { done: boolean; label: string }) {
@@ -181,6 +183,9 @@ function HeartbeatChecker({
                                 'currentStep',
                                 'heartbeat',
                                 'firstScan',
+                                'hasIntegration',
+                                'hasHeartbeat',
+                                'hasSnapshot',
                             ],
                         });
                     }
@@ -261,17 +266,22 @@ export default function OnboardingIndex({
     heartbeatStatusUrl,
     timezones,
     plansUrl,
-    integrationsUrl,
     addonSetupUrl,
     addonDownloadUrl,
     fixCenterUrl,
+    addonVersion,
+    downloadAvailable,
+    downloadUnavailableReason,
+    signingFingerprint,
+    hasIntegration,
+    hasHeartbeat,
+    hasSnapshot,
 }: Props) {
     const page = usePage().props;
     const twoFactorEnabled = Boolean(page.auth.two_factor_enabled);
     const twoFactorRequiredByPlatform = Boolean(
         page.security?.twoFactorRequiredByPlatform,
     );
-    const credentials = page.flash?.integration_credentials ?? null;
 
     return (
         <>
@@ -427,99 +437,38 @@ export default function OnboardingIndex({
                             </p>
                         ) : null}
 
-                        <ol className="space-y-4 text-sm">
-                            <li className="rounded-md border border-border p-4">
-                                <p className="font-medium">
-                                    1. Download the signed addon
-                                </p>
-                                <p className="mt-1 text-muted-foreground">
-                                    Upload the ZIP into{' '}
-                                    <code className="text-xs">
-                                        modules/addons
-                                    </code>{' '}
-                                    on your WHMCS server.
-                                </p>
-                                <div className="mt-3 flex flex-wrap gap-2">
-                                    <Button asChild size="sm">
-                                        <a href={addonDownloadUrl}>
-                                            <Download
-                                                className="size-4"
-                                                aria-hidden
-                                            />
-                                            Download addon
-                                        </a>
-                                    </Button>
-                                    <Button asChild size="sm" variant="outline">
-                                        <Link href={addonSetupUrl}>
-                                            Full setup guide
-                                        </Link>
-                                    </Button>
+                        <ConnectWizard
+                            addonVersion={addonVersion}
+                            downloadAvailable={downloadAvailable}
+                            downloadUnavailableReason={
+                                downloadUnavailableReason
+                            }
+                            signingFingerprint={signingFingerprint}
+                            downloadUrl={addonDownloadUrl}
+                            hasIntegration={hasIntegration}
+                            hasHeartbeat={hasHeartbeat}
+                            hasSnapshot={hasSnapshot}
+                            canManage
+                            heartbeatPanel={
+                                <div className="mt-3">
+                                    <HeartbeatChecker
+                                        initial={heartbeat}
+                                        statusUrl={heartbeatStatusUrl}
+                                    />
                                 </div>
-                            </li>
-                            <li className="rounded-md border border-border p-4">
-                                <p className="font-medium">
-                                    2. Connect this WHMCS and copy the
-                                    connection file
-                                </p>
-                                <p className="mt-1 text-muted-foreground">
-                                    The connection key is shown once. Save it
-                                    into a connection file outside the WHMCS web
-                                    root.
-                                </p>
-                                <Button
-                                    asChild
-                                    size="sm"
-                                    variant="outline"
-                                    className="mt-3"
-                                >
-                                    <Link href={integrationsUrl}>
-                                        <Server
-                                            className="size-4"
-                                            aria-hidden
-                                        />
-                                        My WHMCS
-                                    </Link>
-                                </Button>
-                                {credentials ? (
-                                    <div className="mt-3 rounded-md border border-warning/30 bg-warning-soft/30 p-3 text-xs">
-                                        <p className="font-medium">
-                                            Connection ready (shown once)
-                                        </p>
-                                        <p className="mt-1 break-all">
-                                            Connection ID:{' '}
-                                            {credentials.integration_id}
-                                        </p>
-                                    </div>
-                                ) : null}
-                            </li>
-                            <li className="rounded-md border border-border p-4">
-                                <p className="font-medium">
-                                    3. Activate in WHMCS and point to the
-                                    connection file
-                                </p>
-                                <p className="mt-1 text-muted-foreground">
-                                    Activate ResellerBytes AI Operations under
-                                    Addon Modules, then enter only the absolute
-                                    path to your connection file.
-                                </p>
-                            </li>
-                            <li className="rounded-md border border-border p-4">
-                                <p className="font-medium">
-                                    4. Confirm the WHMCS system cron is running
-                                </p>
-                                <p className="mt-1 text-muted-foreground">
-                                    Make sure the normal WHMCS system cron runs
-                                    crons/cron.php via PHP CLI about every 5
-                                    minutes. This is how we know your WHMCS is
-                                    online and how automatic checks run.
-                                </p>
-                            </li>
-                        </ol>
-
-                        <HeartbeatChecker
-                            initial={heartbeat}
-                            statusUrl={heartbeatStatusUrl}
+                            }
                         />
+
+                        <p className="text-xs text-muted-foreground">
+                            Prefer a single page?{' '}
+                            <Link
+                                href={addonSetupUrl}
+                                className="underline underline-offset-2 hover:no-underline"
+                            >
+                                Open the full setup guide
+                            </Link>
+                            .
+                        </p>
 
                         {!heartbeat.connected ? (
                             <Form {...completeWhmcs.form()}>
@@ -529,8 +478,8 @@ export default function OnboardingIndex({
                                         variant="outline"
                                         disabled={processing}
                                     >
-                                        {processing && <Spinner />}
-                                        I finished the install steps
+                                        {processing && <Spinner />}I finished
+                                        the install steps
                                     </Button>
                                 )}
                             </Form>

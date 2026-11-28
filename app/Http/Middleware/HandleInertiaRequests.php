@@ -7,6 +7,7 @@ use App\Models\TenantMembership;
 use App\Models\User;
 use App\Services\CentralStaffAuthorization;
 use App\Services\Navigation\WorkspaceNavigationBuilder;
+use App\Services\ProductTour\TourState;
 use App\Services\Tenancy\TenantRoleAuthorization;
 use App\Support\TwoFactorPolicy;
 use Illuminate\Http\Request;
@@ -66,6 +67,7 @@ class HandleInertiaRequests extends Middleware
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'navigation' => app(WorkspaceNavigationBuilder::class)->forRequest($request),
+            'tour' => app(TourState::class)->forUser($user instanceof User ? $user : null),
         ];
     }
 

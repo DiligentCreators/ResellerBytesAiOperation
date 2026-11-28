@@ -63,9 +63,7 @@ export default function DiagnosticRunsIndex({ runs }: Props) {
                 ) : (
                     <div className="overflow-hidden rounded-lg border border-border bg-card shadow-xs">
                         <table className="w-full text-left text-sm">
-                            <caption className="sr-only">
-                                Diagnostic runs
-                            </caption>
+                            <caption className="sr-only">Health checks</caption>
                             <thead className="border-b border-border bg-surface text-xs font-medium text-muted-foreground">
                                 <tr>
                                     <th scope="col" className="h-9 px-4">

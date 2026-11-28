@@ -102,7 +102,7 @@ export default function PricingPage({
                     </h1>
                     <p className="mt-4 max-w-2xl text-lg text-muted-foreground">
                         Diagnose WHMCS estates, review findings, and keep fixes
-                        human-approved — pick the entitlements that fit your
+                        human-approved. Pick the entitlements that fit your
                         team.
                     </p>
 

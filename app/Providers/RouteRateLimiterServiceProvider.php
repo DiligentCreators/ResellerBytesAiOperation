@@ -24,6 +24,7 @@ class RouteRateLimiterServiceProvider extends ServiceProvider
         'onboarding-heartbeat-status' => 30,
         'onboarding-first-scan' => 20,
         'onboarding-getting-started-dismiss' => 20,
+        'tour-complete' => 20,
         'billing-checkout-store' => 10,
         'billing-trial-store' => 10,
         'billing-sandbox-approve' => 20,

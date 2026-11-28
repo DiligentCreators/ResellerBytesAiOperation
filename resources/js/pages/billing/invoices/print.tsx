@@ -152,7 +152,7 @@ export default function InvoicePrint({
                     {formatDate(invoice.issued_at, { timeZone: timezone })}
                     {invoice.service_period_starts_at &&
                     invoice.service_period_ends_at
-                        ? ` · Service period: ${formatDate(invoice.service_period_starts_at, { timeZone: timezone })} – ${formatDate(invoice.service_period_ends_at, { timeZone: timezone })}`
+                        ? ` · Service period: ${formatDate(invoice.service_period_starts_at, { timeZone: timezone })} to ${formatDate(invoice.service_period_ends_at, { timeZone: timezone })}`
                         : ''}
                     {invoice.paid_at
                         ? ` · Paid ${formatDate(invoice.paid_at, { timeZone: timezone })}`

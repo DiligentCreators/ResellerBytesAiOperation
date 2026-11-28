@@ -49,13 +49,13 @@ export function formatDate(
     options: FormatOptions = {},
 ): string {
     if (!value) {
-        return '—';
+        return 'Not yet';
     }
 
     const date = new Date(value);
 
     if (Number.isNaN(date.getTime())) {
-        return '—';
+        return 'Not yet';
     }
 
     const timeZone = resolveTimeZone(options.timeZone);

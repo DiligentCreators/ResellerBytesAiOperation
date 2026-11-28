@@ -26,7 +26,7 @@ export default function CaseStudiesPage({ studies }: Props) {
                 </h1>
                 <p className="mt-4 max-w-2xl text-muted-foreground">
                     Composite scenarios from pilot patterns. No invoices,
-                    customers, or payment data — only ops signals and workflow
+                    customers, or payment data, only ops signals and workflow
                     outcomes.
                 </p>
 
