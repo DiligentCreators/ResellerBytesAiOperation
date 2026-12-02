@@ -10,11 +10,14 @@ use App\Services\Diagnostics\AiBudgetService;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Support\AiBudgetTestHelpers;
 
 require dirname(__DIR__, 2).'/vendor/autoload.php';
 
 $app = require dirname(__DIR__, 2).'/bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
+
+AiBudgetTestHelpers::ensurePriceCardsValid();
 
 if (DB::connection()->getDriverName() !== 'pgsql') {
     throw new RuntimeException('ai_budget_concurrency_requires_postgresql');
