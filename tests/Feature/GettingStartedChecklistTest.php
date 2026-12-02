@@ -123,6 +123,21 @@ it('derives checklist completion from alert channels fixes and invites', functio
         ->and($state['completed'])->toBeTrue();
 });
 
+it('exposes tenant_id so checklist rows can deep-link to workspace pages', function () {
+    [$owner, $tenant] = checklistOwnerFixture();
+
+    $this->actingAs($owner)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('dashboard')
+            ->where('gettingStarted.visible', true)
+            ->where('gettingStarted.tenant_id', (string) $tenant->id)
+            ->where('gettingStarted.items.alert_channel', false)
+            ->where('gettingStarted.items.first_fix', false)
+            ->where('gettingStarted.items.invite_teammate', false));
+});
+
 it('can dismiss the getting started checklist from the dashboard', function () {
     [$owner, $tenant] = checklistOwnerFixture();
 

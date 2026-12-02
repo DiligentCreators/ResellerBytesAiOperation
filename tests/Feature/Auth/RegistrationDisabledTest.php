@@ -10,6 +10,7 @@ use App\Services\PlatformSettings;
 use App\Services\Tenancy\TenantMembershipLifecycle;
 use App\Support\RegistrationPolicy;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\URL;
 use Laravel\Fortify\Features;
 
 beforeEach(function () {
@@ -204,4 +205,65 @@ test('database override of registration_open is enforced on register', function 
     $this->get(route('register'))
         ->assertRedirect(route('login'))
         ->assertSessionHas('status', RegistrationPolicy::CLOSED_MESSAGE);
+});
+
+test('when registration is off, signed invite link still works after login', function () {
+    closePublicRegistration();
+    $this->withoutMiddleware(EnsureTwoFactorEnabled::class);
+
+    $tenant = Tenant::create([
+        'name' => 'Invite Link Workspace',
+        'slug' => 'invite-link-'.uniqid(),
+        'status' => Tenant::STATUS_ACTIVE,
+    ]);
+    $admin = User::factory()->create(['email_verified_at' => now()]);
+    $invitee = User::factory()->create(['email_verified_at' => now()]);
+
+    $tenant->memberships()->create([
+        'user_id' => $admin->id,
+        'role' => TenantMembership::ROLE_ADMIN,
+        'status' => TenantMembership::STATUS_ACTIVE,
+        'accepted_at' => now(),
+    ]);
+
+    TenantSubscription::create([
+        'tenant_id' => $tenant->id,
+        'plan_code' => 'invite-link-plan',
+        'billing_mode' => 'manual',
+        'status' => 'active',
+        'currency' => 'USD',
+        'unit_amount_minor' => 0,
+        'entitlements' => ['limits' => ['members' => 10]],
+        'current_period_starts_at' => now()->subDay(),
+        'current_period_ends_at' => now()->addMonth(),
+    ]);
+
+    $invitation = app(TenantMembershipLifecycle::class)->invite(
+        $admin,
+        $tenant->id,
+        $invitee->email,
+        TenantMembership::ROLE_VIEWER,
+    );
+
+    $invitationUrl = URL::temporarySignedRoute(
+        'tenants.memberships.invitation.show',
+        now()->addDays(7),
+        ['tenantId' => $tenant->id, 'membershipId' => $invitation->id],
+    );
+
+    $this->get(route('register'))
+        ->assertRedirect(route('login'))
+        ->assertSessionHas('status', RegistrationPolicy::CLOSED_MESSAGE);
+
+    $this->actingAs($invitee)
+        ->get($invitationUrl)
+        ->assertOk()
+        ->assertSee('Accept workspace invitation');
+
+    $this->actingAs($invitee)
+        ->post(route('tenants.memberships.accept', ['tenantId' => $tenant->id]))
+        ->assertRedirect(route('dashboard'))
+        ->assertSessionHas('status', 'Workspace invitation accepted.');
+
+    expect($invitation->fresh()->status)->toBe(TenantMembership::STATUS_ACTIVE);
 });

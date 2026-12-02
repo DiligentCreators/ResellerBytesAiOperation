@@ -5,7 +5,19 @@ import { Spinner } from '@/components/ui/spinner';
 import { logout } from '@/routes';
 import { send } from '@/routes/verification';
 
-export default function VerifyEmail({ status }: { status?: string }) {
+type Props = {
+    status?: string;
+    verificationRequiredMessage?: string | null;
+};
+
+export default function VerifyEmail({
+    status,
+    verificationRequiredMessage,
+}: Props) {
+    const message =
+        verificationRequiredMessage ||
+        'Verify your email before creating integrations, inviting teammates, downloading the WHMCS addon, or starting checkout.';
+
     return (
         <>
             <Head title="Verify your email" />
@@ -18,11 +30,21 @@ export default function VerifyEmail({ status }: { status?: string }) {
                     </div>
                 )}
 
+                {status && status !== 'verification-link-sent' && (
+                    <div
+                        className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100"
+                        data-testid="verification-required-message"
+                    >
+                        {status}
+                    </div>
+                )}
+
+                <p className="text-sm text-muted-foreground">{message}</p>
+
                 <p className="text-sm text-muted-foreground">
                     We sent a verification link to the email address you used
-                    when creating your workspace. Open that link to unlock
-                    onboarding and the operations dashboard. Locally, mail is
-                    written to the application log.
+                    when creating your workspace. Open that link to continue
+                    onboarding. Locally, mail is written to the application log.
                 </p>
 
                 <Form {...send.form()} className="space-y-4">

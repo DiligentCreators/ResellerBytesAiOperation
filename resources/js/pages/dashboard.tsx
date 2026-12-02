@@ -178,7 +178,10 @@ export default function Dashboard({
     const { auth } = usePage().props;
     const timezone = useWorkspaceTimezone();
     const firstName = auth.user?.name?.split(' ')[0] ?? 'there';
-    const tenantId = auth.tenants?.[0]?.id;
+    const tenantId =
+        gettingStarted?.tenant_id ??
+        onboardingState?.tenant_id ??
+        auth.tenants?.[0]?.id;
     const isPlatformOperator =
         auth.is_platform_admin || auth.is_platform_operator;
     const isEmptyWorkspace =
@@ -289,25 +292,40 @@ export default function Dashboard({
                                             ['whmcs', 'Connect WHMCS'],
                                             ['first_scan', 'First check'],
                                         ] as const
-                                    ).map(([key, label]) => (
-                                        <li
-                                            key={key}
-                                            className="flex items-center gap-2"
-                                        >
-                                            {onboardingState.steps[key] ? (
-                                                <CheckCircle2
-                                                    className="size-4 text-success-fg"
-                                                    aria-hidden
-                                                />
-                                            ) : (
-                                                <Circle
-                                                    className="size-4 text-slate-brand"
-                                                    aria-hidden
-                                                />
-                                            )}
-                                            {label}
-                                        </li>
-                                    ))}
+                                    ).map(([key, label]) => {
+                                        const done =
+                                            onboardingState.steps[key];
+
+                                        return (
+                                            <li key={key}>
+                                                {done ? (
+                                                    <div className="flex items-center gap-2 text-muted-foreground">
+                                                        <CheckCircle2
+                                                            className="size-4 text-success-fg"
+                                                            aria-hidden
+                                                        />
+                                                        <span className="line-through">
+                                                            {label}
+                                                        </span>
+                                                    </div>
+                                                ) : (
+                                                    <Link
+                                                        href={onboarding()}
+                                                        className="flex items-center gap-2 font-medium text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none"
+                                                        data-onboarding-step={
+                                                            key
+                                                        }
+                                                    >
+                                                        <Circle
+                                                            className="size-4 text-slate-brand"
+                                                            aria-hidden
+                                                        />
+                                                        <span>{label}</span>
+                                                    </Link>
+                                                )}
+                                            </li>
+                                        );
+                                    })}
                                 </ul>
                             </div>
                             <Button asChild size="sm">

@@ -17,9 +17,17 @@ class VerifyEmailResponse implements VerifyEmailResponseContract
         $user = $request->user();
         $destination = $this->destination($user);
 
-        return $request->wantsJson()
-            ? new JsonResponse('', 204)
-            : redirect()->intended($destination);
+        if ($request->wantsJson()) {
+            return new JsonResponse('', 204);
+        }
+
+        // Owners still finishing setup must land on onboarding even when an earlier
+        // verified-middleware redirect stored /dashboard as the intended URL.
+        if ($user instanceof User && $this->needsOnboarding($user)) {
+            return redirect()->to($destination);
+        }
+
+        return redirect()->intended($destination);
     }
 
     private function destination(?User $user): string
