@@ -1,4 +1,4 @@
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Deferred, Head, Link, router, usePage } from '@inertiajs/react';
 import {
     Activity,
     AlertTriangle,
@@ -118,18 +118,18 @@ type Props = {
         low_score_message?: string | null;
         low_score_next_step?: string | null;
     };
-    needsYouNow?: NeedsYouNowItem[];
+    needsYouNow?: NeedsYouNowItem[] | undefined;
     timeSaved?: {
         hours: number;
         hours_display: string;
         value_usd: number;
         value_display: string;
         hourly_rate_usd: number;
-    } | null;
+    } | null | undefined;
     recovered?: {
         amount: number;
         display: string;
-    } | null;
+    } | null | undefined;
     addon: {
         version: string;
         download_available: boolean;
@@ -548,233 +548,287 @@ export default function Dashboard({
                         </CardContent>
                     </Card>
 
-                    <Card className="md:col-span-1 xl:col-span-1">
-                        <CardHeader className="pb-2">
-                            <div className="flex items-start justify-between gap-2">
-                                <div className="flex items-center gap-1.5">
+                    <Deferred
+                        data="needsYouNow"
+                        fallback={
+                            <Card className="md:col-span-1 xl:col-span-1">
+                                <CardHeader className="pb-2">
                                     <CardTitle className="text-sm font-medium text-muted-foreground">
                                         Needs your attention
                                     </CardTitle>
-                                    <InfoTip
-                                        label="Needs your attention"
-                                        text={helpText.needsYourAttention}
+                                </CardHeader>
+                                <CardContent className="pt-0">
+                                    <div className="h-24 animate-pulse rounded-md bg-muted/60" />
+                                </CardContent>
+                            </Card>
+                        }
+                    >
+                        <Card className="md:col-span-1 xl:col-span-1">
+                            <CardHeader className="pb-2">
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="flex items-center gap-1.5">
+                                        <CardTitle className="text-sm font-medium text-muted-foreground">
+                                            Needs your attention
+                                        </CardTitle>
+                                        <InfoTip
+                                            label="Needs your attention"
+                                            text={helpText.needsYourAttention}
+                                        />
+                                    </div>
+                                    <Wrench
+                                        className="size-4 text-slate-brand"
+                                        aria-hidden
                                     />
                                 </div>
-                                <Wrench
-                                    className="size-4 text-slate-brand"
-                                    aria-hidden
-                                />
-                            </div>
-                        </CardHeader>
-                        <CardContent className="pt-0">
-                            {needsYouNow.length === 0 ? (
-                                <p className="text-sm text-muted-foreground">
-                                    All clear. We check again automatically.
-                                </p>
-                            ) : (
-                                <ul className="space-y-3">
-                                    {needsYouNow.map((item) => (
-                                        <li
-                                            key={item.id}
-                                            className="rounded-md border border-border/70 px-3 py-2"
-                                        >
-                                            <p className="text-sm leading-snug font-medium">
-                                                {item.title}
-                                            </p>
-                                            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                                                <span>
-                                                    {item.installation ??
-                                                        'Installation'}
-                                                </span>
-                                                <SeverityBadge
-                                                    severity={item.severity}
-                                                />
-                                            </div>
-                                            <div className="mt-2">
-                                                <Button
-                                                    size="sm"
-                                                    variant="outline"
-                                                    asChild
-                                                >
-                                                    <Link href="/fix-center">
-                                                        {item.primary_action ===
-                                                        'start_guide'
-                                                            ? 'Show me how'
-                                                            : item.primary_action ===
-                                                                'fix_now'
-                                                              ? 'Fix it for me'
-                                                              : 'Review'}
-                                                    </Link>
-                                                </Button>
-                                            </div>
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
-                        </CardContent>
-                    </Card>
+                            </CardHeader>
+                            <CardContent className="pt-0">
+                                {needsYouNow.length === 0 ? (
+                                    <p className="text-sm text-muted-foreground">
+                                        All clear. We check again
+                                        automatically.
+                                    </p>
+                                ) : (
+                                    <ul className="space-y-3">
+                                        {needsYouNow.map((item) => (
+                                            <li
+                                                key={item.id}
+                                                className="rounded-md border border-border/70 px-3 py-2"
+                                            >
+                                                <p className="text-sm leading-snug font-medium">
+                                                    {item.title}
+                                                </p>
+                                                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                                                    <span>
+                                                        {item.installation ??
+                                                            'Installation'}
+                                                    </span>
+                                                    <SeverityBadge
+                                                        severity={item.severity}
+                                                    />
+                                                </div>
+                                                <div className="mt-2">
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        asChild
+                                                    >
+                                                        <Link href="/fix-center">
+                                                            {item.primary_action ===
+                                                            'start_guide'
+                                                                ? 'Show me how'
+                                                                : item.primary_action ===
+                                                                    'fix_now'
+                                                                  ? 'Fix it for me'
+                                                                  : 'Review'}
+                                                        </Link>
+                                                    </Button>
+                                                </div>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </CardContent>
+                        </Card>
+                    </Deferred>
 
-                    <Card>
-                        <CardHeader className="pb-2">
-                            <div className="flex items-start justify-between gap-2">
-                                <div className="flex items-center gap-1.5">
+                    <Deferred
+                        data={['timeSaved', 'recovered']}
+                        fallback={
+                            <Card>
+                                <CardHeader className="pb-2">
                                     <CardTitle className="text-sm font-medium text-muted-foreground">
                                         Time you saved this month
                                     </CardTitle>
-                                    <InfoTip
-                                        label="Time you saved this month"
-                                        text={helpText.timeSaved}
+                                </CardHeader>
+                                <CardContent className="pt-0">
+                                    <div className="h-16 animate-pulse rounded-md bg-muted/60" />
+                                </CardContent>
+                            </Card>
+                        }
+                    >
+                        <Card>
+                            <CardHeader className="pb-2">
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="flex items-center gap-1.5">
+                                        <CardTitle className="text-sm font-medium text-muted-foreground">
+                                            Time you saved this month
+                                        </CardTitle>
+                                        <InfoTip
+                                            label="Time you saved this month"
+                                            text={helpText.timeSaved}
+                                        />
+                                    </div>
+                                    <Clock3
+                                        className="size-4 text-slate-brand"
+                                        aria-hidden
                                     />
                                 </div>
-                                <Clock3
-                                    className="size-4 text-slate-brand"
-                                    aria-hidden
-                                />
-                            </div>
-                        </CardHeader>
-                        <CardContent className="pt-0">
-                            <p className="text-3xl font-semibold tracking-tight">
-                                {timeSaved
-                                    ? `${timeSaved.hours_display}h`
-                                    : '0.0h'}
-                            </p>
-                            <p className="mt-1 text-sm text-muted-foreground">
-                                {timeSaved
-                                    ? `≈ $${timeSaved.value_display} at $${timeSaved.hourly_rate_usd}/hr`
-                                    : 'Shows after your first fix is confirmed'}
-                            </p>
-                            {recovered ? (
-                                <p className="mt-3 rounded-md bg-success-soft px-2.5 py-1.5 text-xs text-success-fg">
-                                    <span className="inline-flex items-center gap-1.5">
-                                        Paid in WHMCS (last 7 days): $
-                                        {recovered.display}
-                                        <InfoTip
-                                            label="Paid in WHMCS (last 7 days)"
-                                            text={helpText.paidInWhmcs}
-                                            className="text-success-fg hover:text-success-fg"
-                                        />
-                                    </span>
+                            </CardHeader>
+                            <CardContent className="pt-0">
+                                <p className="text-3xl font-semibold tracking-tight">
+                                    {timeSaved
+                                        ? `${timeSaved.hours_display}h`
+                                        : '0.0h'}
                                 </p>
-                            ) : null}
-                        </CardContent>
-                    </Card>
+                                <p className="mt-1 text-sm text-muted-foreground">
+                                    {timeSaved
+                                        ? `≈ $${timeSaved.value_display} at $${timeSaved.hourly_rate_usd}/hr`
+                                        : 'Shows after your first fix is confirmed'}
+                                </p>
+                                {recovered ? (
+                                    <p className="mt-3 rounded-md bg-success-soft px-2.5 py-1.5 text-xs text-success-fg">
+                                        <span className="inline-flex items-center gap-1.5">
+                                            Paid in WHMCS (last 7 days): $
+                                            {recovered.display}
+                                            <InfoTip
+                                                label="Paid in WHMCS (last 7 days)"
+                                                text={helpText.paidInWhmcs}
+                                                className="text-success-fg hover:text-success-fg"
+                                            />
+                                        </span>
+                                    </p>
+                                ) : null}
+                            </CardContent>
+                        </Card>
+                    </Deferred>
 
-                    <Card>
-                        <CardHeader className="pb-2">
-                            <div className="flex items-start justify-between gap-2">
-                                <div className="flex items-center gap-1.5">
+                    <Deferred
+                        data="installations"
+                        fallback={
+                            <Card>
+                                <CardHeader className="pb-2">
                                     <CardTitle className="text-sm font-medium text-muted-foreground">
                                         My WHMCS
                                     </CardTitle>
-                                    <InfoTip
-                                        label="Heartbeat"
-                                        text={helpText.connectionBadge}
+                                </CardHeader>
+                                <CardContent className="pt-0">
+                                    <div className="h-20 animate-pulse rounded-md bg-muted/60" />
+                                </CardContent>
+                            </Card>
+                        }
+                    >
+                        <Card>
+                            <CardHeader className="pb-2">
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="flex items-center gap-1.5">
+                                        <CardTitle className="text-sm font-medium text-muted-foreground">
+                                            My WHMCS
+                                        </CardTitle>
+                                        <InfoTip
+                                            label="Heartbeat"
+                                            text={helpText.connectionBadge}
+                                        />
+                                    </div>
+                                    <Server
+                                        className="size-4 text-slate-brand"
+                                        aria-hidden
                                     />
                                 </div>
-                                <Server
-                                    className="size-4 text-slate-brand"
-                                    aria-hidden
-                                />
-                            </div>
-                        </CardHeader>
-                        <CardContent
-                            className="space-y-3 pt-0"
-                            data-tour="connection-badge"
-                        >
-                            {installations.length === 0 ? (
-                                <p className="text-sm text-muted-foreground">
-                                    No installations connected yet.
-                                </p>
-                            ) : (
-                                installations.slice(0, 4).map((install) => {
-                                    const heartbeat = heartbeatBadge(
-                                        install.heartbeat_state ?? 'unknown',
-                                    );
-                                    return (
-                                        <div
-                                            key={install.id}
-                                            className="flex items-start justify-between gap-2"
-                                        >
-                                            <div className="min-w-0">
-                                                <p className="truncate text-sm font-medium">
-                                                    {install.name}
-                                                </p>
-                                                <p className="mt-0.5 text-xs text-muted-foreground">
-                                                    Last heartbeat{' '}
-                                                    {formatDateTime(
-                                                        install.last_heartbeat_at ??
-                                                            null,
-                                                        timezone,
-                                                    )}
-                                                </p>
+                            </CardHeader>
+                            <CardContent
+                                className="space-y-3 pt-0"
+                                data-tour="connection-badge"
+                            >
+                                {installations.length === 0 ? (
+                                    <p className="text-sm text-muted-foreground">
+                                        No installations connected yet.
+                                    </p>
+                                ) : (
+                                    installations.slice(0, 4).map((install) => {
+                                        const heartbeat = heartbeatBadge(
+                                            install.heartbeat_state ??
+                                                'unknown',
+                                        );
+                                        return (
+                                            <div
+                                                key={install.id}
+                                                className="flex items-start justify-between gap-2"
+                                            >
+                                                <div className="min-w-0">
+                                                    <p className="truncate text-sm font-medium">
+                                                        {install.name}
+                                                    </p>
+                                                    <p className="mt-0.5 text-xs text-muted-foreground">
+                                                        Last heartbeat{' '}
+                                                        {formatDateTime(
+                                                            install.last_heartbeat_at ??
+                                                                null,
+                                                            timezone,
+                                                        )}
+                                                    </p>
+                                                </div>
+                                                <StatusBadge
+                                                    status={heartbeat.label}
+                                                    tone={heartbeat.tone}
+                                                />
                                             </div>
-                                            <StatusBadge
-                                                status={heartbeat.label}
-                                                tone={heartbeat.tone}
-                                            />
-                                        </div>
-                                    );
-                                })
-                            )}
-                            {installations.length > 4 ? (
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="px-0"
-                                    asChild
-                                >
-                                    <Link href="/integrations">
-                                        View all installations
-                                    </Link>
-                                </Button>
-                            ) : null}
-                        </CardContent>
-                    </Card>
+                                        );
+                                    })
+                                )}
+                                {installations.length > 4 ? (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="px-0"
+                                        asChild
+                                    >
+                                        <Link href="/integrations">
+                                            View all installations
+                                        </Link>
+                                    </Button>
+                                ) : null}
+                            </CardContent>
+                        </Card>
+                    </Deferred>
                 </div>
 
-                {installations.length > 1 ? (
-                    <section className="rounded-lg border border-border bg-card p-5 shadow-xs">
-                        <div className="flex items-center justify-between gap-3">
-                            <div>
-                                <h2 className="text-sm font-semibold">
-                                    All your WHMCS sites
-                                </h2>
-                                <p className="mt-1 text-xs text-muted-foreground">
-                                    Which site needs help first.
-                                </p>
-                            </div>
-                            <Button variant="ghost" size="sm" asChild>
-                                <Link href="/integrations">Manage</Link>
-                            </Button>
-                        </div>
-                        <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                            {installations.map((install) => (
-                                <div
-                                    key={install.id}
-                                    className="rounded-md border border-border bg-surface/40 px-3 py-3"
-                                >
-                                    <div className="flex items-center justify-between gap-2">
-                                        <p className="truncate text-sm font-medium">
-                                            {install.name}
-                                        </p>
-                                        <StatusBadge status={install.status} />
-                                    </div>
-                                    <p className="mt-2 text-xs text-muted-foreground">
-                                        {install.open_findings} active findings
-                                        · {install.runs_count} runs
-                                    </p>
+                <Deferred data="installations" fallback={null}>
+                    {installations.length > 1 ? (
+                        <section className="rounded-lg border border-border bg-card p-5 shadow-xs">
+                            <div className="flex items-center justify-between gap-3">
+                                <div>
+                                    <h2 className="text-sm font-semibold">
+                                        All your WHMCS sites
+                                    </h2>
                                     <p className="mt-1 text-xs text-muted-foreground">
-                                        Last seen{' '}
-                                        {formatDateTime(
-                                            install.last_seen_at,
-                                            timezone,
-                                        )}
+                                        Which site needs help first.
                                     </p>
                                 </div>
-                            ))}
-                        </div>
-                    </section>
-                ) : null}
+                                <Button variant="ghost" size="sm" asChild>
+                                    <Link href="/integrations">Manage</Link>
+                                </Button>
+                            </div>
+                            <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                                {installations.map((install) => (
+                                    <div
+                                        key={install.id}
+                                        className="rounded-md border border-border bg-surface/40 px-3 py-3"
+                                    >
+                                        <div className="flex items-center justify-between gap-2">
+                                            <p className="truncate text-sm font-medium">
+                                                {install.name}
+                                            </p>
+                                            <StatusBadge
+                                                status={install.status}
+                                            />
+                                        </div>
+                                        <p className="mt-2 text-xs text-muted-foreground">
+                                            {install.open_findings} active
+                                            findings · {install.runs_count} runs
+                                        </p>
+                                        <p className="mt-1 text-xs text-muted-foreground">
+                                            Last seen{' '}
+                                            {formatDateTime(
+                                                install.last_seen_at,
+                                                timezone,
+                                            )}
+                                        </p>
+                                    </div>
+                                ))}
+                            </div>
+                        </section>
+                    ) : null}
+                </Deferred>
 
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     <StatCard

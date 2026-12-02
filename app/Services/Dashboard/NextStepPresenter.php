@@ -2,13 +2,13 @@
 
 namespace App\Services\Dashboard;
 
-use App\Models\DiagnosticFinding;
 use App\Models\DiagnosticRun;
 use App\Models\Tenant;
 use App\Models\TenantAlertChannel;
 use App\Models\TenantMembership;
 use App\Models\User;
 use App\Models\WhmcsIntegration;
+use App\Services\Diagnostics\CurrentOpenFindingsLoader;
 use App\Services\Tenancy\OnboardingProgress;
 
 class NextStepPresenter
@@ -16,6 +16,7 @@ class NextStepPresenter
     public function __construct(
         private readonly OnboardingProgress $onboardingProgress,
         private readonly TopOpenFindingSelector $topOpenFindingSelector,
+        private readonly CurrentOpenFindingsLoader $openFindings,
     ) {}
 
     /**
@@ -110,12 +111,9 @@ class NextStepPresenter
         }
 
         $topFinding = $this->topOpenFindingSelector->select(
-            DiagnosticFinding::query()
+            $this->openFindings->openForUser($user)
                 ->where('tenant_id', $tenant->id)
-                ->currentIssues()
-                ->active()
-                ->notIgnored()
-                ->get(),
+                ->values(),
         );
 
         if ($topFinding !== null && strtolower($topFinding['severity']) === 'critical') {

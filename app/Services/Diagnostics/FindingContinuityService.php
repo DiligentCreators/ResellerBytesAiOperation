@@ -554,10 +554,44 @@ class FindingContinuityService
     /**
      * Keep one row per installation + fingerprint (newest sighting).
      *
+     * Uses a window function on SQLite/PostgreSQL so list/count pages avoid a
+     * correlated subquery per candidate row. Other drivers keep the legacy path.
+     *
      * @param  Builder<DiagnosticFinding>  $query
      * @return Builder<DiagnosticFinding>
      */
     public function scopeCurrentIssues(Builder $query): Builder
+    {
+        $table = $query->getModel()->getTable();
+        $connection = $query->getModel()->getConnection();
+        $driver = $connection->getDriverName();
+
+        if (! in_array($driver, ['pgsql', 'sqlite'], true)) {
+            return $this->scopeCurrentIssuesCorrelated($query);
+        }
+
+        $ranked = $connection->query()
+            ->from($table.' as df')
+            ->join('diagnostic_runs as dr', 'dr.id', '=', 'df.diagnostic_run_id')
+            ->select('df.id')
+            ->selectRaw(
+                'row_number() over (partition by dr.integration_id, df.fingerprint order by df.created_at desc, df.id desc) as issue_rank'
+            );
+
+        return $query->whereIn($table.'.id', function ($sub) use ($ranked): void {
+            $sub->fromSub($ranked, 'current_issue_ranked')
+                ->select('id')
+                ->where('issue_rank', 1);
+        });
+    }
+
+    /**
+     * Legacy correlated form kept for non-window drivers.
+     *
+     * @param  Builder<DiagnosticFinding>  $query
+     * @return Builder<DiagnosticFinding>
+     */
+    private function scopeCurrentIssuesCorrelated(Builder $query): Builder
     {
         $table = $query->getModel()->getTable();
 

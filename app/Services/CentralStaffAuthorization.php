@@ -9,6 +9,9 @@ class CentralStaffAuthorization
 {
     public const PERMISSIONS = ['tenants', 'billing', 'billing.settings.manage', 'support', 'settings', 'audit'];
 
+    /** @var array<string, list<string>> */
+    private array $permissionsByUserId = [];
+
     public function isSuperAdmin(?User $user): bool
     {
         $owner = mb_strtolower(trim((string) config('operations.owner_email')));
@@ -33,27 +36,28 @@ class CentralStaffAuthorization
             return false;
         }
 
-        $access = CentralStaffAccess::query()->where('user_id', $user->getKey())->first();
-
-        $permissions = $access instanceof CentralStaffAccess ? $access->permissions : [];
-
-        return in_array($permission, $permissions, true);
+        return in_array($permission, $this->permissions($user), true);
     }
 
     /** @return list<string> */
     public function permissions(?User $user): array
     {
-        if ($this->isSuperAdmin($user)) {
-            return self::PERMISSIONS;
-        }
-        if (! $user) {
+        if ($user === null) {
             return [];
         }
 
+        $key = (string) $user->getKey();
+        if (array_key_exists($key, $this->permissionsByUserId)) {
+            return $this->permissionsByUserId[$key];
+        }
+
+        if ($this->isSuperAdmin($user)) {
+            return $this->permissionsByUserId[$key] = self::PERMISSIONS;
+        }
+
         $access = CentralStaffAccess::query()->where('user_id', $user->getKey())->first();
+        $raw = $access instanceof CentralStaffAccess ? $access->permissions : [];
 
-        $permissions = $access instanceof CentralStaffAccess ? $access->permissions : [];
-
-        return array_values(array_intersect($permissions, self::PERMISSIONS));
+        return $this->permissionsByUserId[$key] = array_values(array_intersect($raw, self::PERMISSIONS));
     }
 }

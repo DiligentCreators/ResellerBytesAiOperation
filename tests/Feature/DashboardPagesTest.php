@@ -82,8 +82,9 @@ it('exposes last scan clean health on the dashboard', function () {
             ->component('dashboard')
             ->has('health.last_scan_clean')
             ->has('health.sparkline')
-            ->has('needsYouNow')
-            ->has('timeSaved')
-            ->has('installations')
-            ->has('nextStep'));
+            ->has('nextStep')
+            ->loadDeferredProps(fn (Assert $deferred) => $deferred
+                ->has('needsYouNow')
+                ->has('timeSaved')
+                ->has('installations')));
 });

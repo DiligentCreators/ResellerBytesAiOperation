@@ -66,8 +66,8 @@ class HandleInertiaRequests extends Middleware
                 'status' => fn () => $request->session()->get('status'),
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
-            'navigation' => app(WorkspaceNavigationBuilder::class)->forRequest($request),
-            'tour' => app(TourState::class)->forUser($user instanceof User ? $user : null),
+            'navigation' => app(WorkspaceNavigationBuilder::class)->forRequest($request, $memberships),
+            'tour' => app(TourState::class)->forUser($user instanceof User ? $user : null, $memberships),
         ];
     }
 
@@ -83,7 +83,7 @@ class HandleInertiaRequests extends Middleware
         return $user->tenantMemberships()
             ->where('status', TenantMembership::STATUS_ACTIVE)
             ->whereHas('tenant', fn ($query) => $query->where('status', Tenant::STATUS_ACTIVE))
-            ->with(['tenant:id,name,slug,status,timezone'])
+            ->with(['tenant:id,name,slug,status,timezone,onboarding_completed_at'])
             ->orderBy('created_at')
             ->get();
     }

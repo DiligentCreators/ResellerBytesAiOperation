@@ -217,9 +217,6 @@ class FixCenterController extends Controller
      */
     private function workspaceEntitlements(?User $user): array
     {
-        $guided = false;
-        $oneClick = false;
-        $bulk = false;
         $bulkMax = app(SafeActionRegistry::class)->bulkMaxItems();
 
         $tenantId = $user?->tenants()->first()?->id;
@@ -228,32 +225,43 @@ class FixCenterController extends Controller
             $tenantId = $integration?->tenant_id;
         }
 
-        if ($tenantId !== null) {
-            $entitlements = app(TenantEntitlementService::class);
-            try {
-                $entitlements->requireFeature($tenantId, 'fixes.guided');
-                $guided = true;
-            } catch (AuthorizationException) {
-                $guided = false;
-            }
-            try {
-                $entitlements->requireFeature($tenantId, 'fixes.one_click');
-                $oneClick = true;
-            } catch (AuthorizationException) {
-                $oneClick = false;
-            }
-            try {
-                $entitlements->requireFeature($tenantId, 'fixes.bulk');
-                $bulk = true;
-            } catch (AuthorizationException) {
-                $bulk = false;
-            }
+        if ($tenantId === null) {
+            return [
+                'guided' => false,
+                'one_click' => false,
+                'bulk' => false,
+                'bulk_max_items' => $bulkMax,
+            ];
         }
 
+        // One subscription lookup for all feature flags (avoid 3× requireFeature trips).
+        try {
+            $subscription = app(TenantEntitlementService::class)->activeSubscription($tenantId);
+        } catch (AuthorizationException) {
+            return [
+                'guided' => false,
+                'one_click' => false,
+                'bulk' => false,
+                'bulk_max_items' => $bulkMax,
+            ];
+        }
+
+        $snapshot = (array) $subscription->entitlements;
+        $subscription->loadMissing('plan');
+        $planEntitlements = (array) ($subscription->plan->entitlements ?? []);
+
+        $enabled = static function (string $feature) use ($snapshot, $planEntitlements): bool {
+            if (array_key_exists($feature, $snapshot)) {
+                return $snapshot[$feature] === true;
+            }
+
+            return ($planEntitlements[$feature] ?? false) === true;
+        };
+
         return [
-            'guided' => $guided,
-            'one_click' => $oneClick,
-            'bulk' => $bulk,
+            'guided' => $enabled('fixes.guided'),
+            'one_click' => $enabled('fixes.one_click'),
+            'bulk' => $enabled('fixes.bulk'),
             'bulk_max_items' => $bulkMax,
         ];
     }
