@@ -79,7 +79,7 @@ class DiagnosticRunController extends Controller
                 return false;
             }
 
-            if (! in_array($run->status, ['received', 'analysis_failed'], true)) {
+            if (! in_array($run->status, ['received', 'analysis_failed', 'analysis_skipped'], true)) {
                 return false;
             }
 

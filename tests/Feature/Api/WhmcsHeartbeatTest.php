@@ -8,11 +8,13 @@ use App\Models\SafeActionExecution;
 use App\Models\Tenant;
 use App\Models\TenantMembership;
 use App\Models\TenantNotification;
+use App\Models\TenantSubscription;
 use App\Models\User;
 use App\Models\WhmcsIntegration;
 use App\Services\Diagnostics\FindingContinuityService;
 use App\Services\Diagnostics\WhmcsIssueCatalog;
 use App\Services\Monitoring\AutoCollectDueEvaluator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -185,17 +187,17 @@ test('heartbeat reports pending approved actions', function () {
 
 test('auto-collect due logic honours interval and daily cap', function () {
     $integration = createHeartbeatIntegration([
-        'last_auto_collect_at' => now('UTC')->subMinutes(10),
+        'last_auto_collect_at' => now('UTC')->subMinutes(2),
     ]);
 
     config([
-        'monitoring.auto_collect_interval_minutes' => 60,
+        'monitoring.auto_collect_interval_minutes' => 5,
         'monitoring.max_snapshots_per_install_per_day' => 2,
     ]);
 
     expect(app(AutoCollectDueEvaluator::class)->isDue($integration))->toBeFalse();
 
-    $integration->forceFill(['last_auto_collect_at' => now('UTC')->subMinutes(90)])->save();
+    $integration->forceFill(['last_auto_collect_at' => now('UTC')->subMinutes(5)])->save();
     expect(app(AutoCollectDueEvaluator::class)->isDue($integration->fresh()))->toBeTrue();
 
     DiagnosticRun::create([
@@ -225,6 +227,93 @@ test('auto-collect due logic honours interval and daily cap', function () {
 
     $integration->forceFill(['auto_collect_enabled' => false, 'last_auto_collect_at' => null])->save();
     DiagnosticRun::query()->where('integration_id', $integration->id)->delete();
+    expect(app(AutoCollectDueEvaluator::class)->isDue($integration->fresh()))->toBeFalse();
+});
+
+test('auto-collect defaults allow a five minute cadence up to 288 snapshots per day', function () {
+    config([
+        'monitoring.auto_collect_interval_minutes' => 5,
+        'monitoring.max_snapshots_per_install_per_day' => 288,
+    ]);
+
+    $integration = createHeartbeatIntegration([
+        'last_auto_collect_at' => now('UTC')->subMinutes(5),
+    ]);
+
+    expect(app(AutoCollectDueEvaluator::class)->isDue($integration))->toBeTrue();
+
+    $now = now();
+    $rows = [];
+    for ($i = 0; $i < 288; $i++) {
+        $rows[] = [
+            'id' => (string) Str::uuid(),
+            'integration_id' => $integration->id,
+            'tenant_id' => null,
+            'snapshot_uuid' => (string) Str::uuid(),
+            'schema_version' => '1.1',
+            'addon_version' => '1.2.1',
+            'status' => 'received',
+            'collected_at' => $now,
+            'received_at' => $now,
+            'payload' => json_encode(['collector' => ['capabilities' => [], 'limitations' => []]], JSON_THROW_ON_ERROR),
+            'payload_sha256' => hash('sha256', 'cap-'.$i),
+            'analysis_attempts' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ];
+    }
+    foreach (array_chunk($rows, 100) as $chunk) {
+        DB::table('diagnostic_runs')->insert($chunk);
+    }
+
+    expect(app(AutoCollectDueEvaluator::class)->isDue($integration->fresh()))->toBeFalse();
+});
+
+test('auto-collect is not due when the tenant diagnostics period quota is exhausted', function () {
+    $owner = User::factory()->create(['email_verified_at' => now()]);
+    ['tenant' => $tenant, 'integration' => $integration] = createHeartbeatTenantWorkspace($owner);
+
+    TenantSubscription::create([
+        'tenant_id' => $tenant->id,
+        'plan_code' => 'starter',
+        'billing_mode' => 'manual',
+        'status' => 'active',
+        'currency' => 'USD',
+        'unit_amount_minor' => 0,
+        'entitlements' => [
+            'diagnostics.analysis' => true,
+            'limits' => [
+                'integrations' => 1,
+                'members' => 2,
+                'diagnostics_per_period' => 1,
+            ],
+        ],
+        'current_period_starts_at' => now()->subDay(),
+        'current_period_ends_at' => now()->addMonth(),
+    ]);
+
+    config([
+        'monitoring.auto_collect_interval_minutes' => 5,
+        'monitoring.max_snapshots_per_install_per_day' => 288,
+    ]);
+
+    // Plan pacing for diagnostics_per_period=1 is a full reference month; clear the clock.
+    $integration->forceFill(['last_auto_collect_at' => now('UTC')->subMinutes(43200)])->save();
+    expect(app(AutoCollectDueEvaluator::class)->isDue($integration->fresh()))->toBeTrue();
+
+    DiagnosticRun::create([
+        'integration_id' => $integration->id,
+        'tenant_id' => $tenant->id,
+        'snapshot_uuid' => (string) Str::uuid(),
+        'schema_version' => '1.1',
+        'addon_version' => '1.2.1',
+        'status' => 'received',
+        'collected_at' => now(),
+        'received_at' => now(),
+        'payload' => ['collector' => ['capabilities' => [], 'limitations' => []]],
+        'payload_sha256' => hash('sha256', 'quota-1'),
+    ]);
+
     expect(app(AutoCollectDueEvaluator::class)->isDue($integration->fresh()))->toBeFalse();
 });
 
