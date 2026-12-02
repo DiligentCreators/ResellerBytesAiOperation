@@ -54,7 +54,7 @@ it('renders the setup page addonVersion from the packaged source when config is 
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('whmcs-addon/setup')
-            ->where('addonVersion', '1.2.4'));
+            ->where('addonVersion', '1.2.5'));
 });
 
 it('renders the authenticated integrations, diagnostic runs, and findings pages', function () {

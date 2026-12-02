@@ -71,7 +71,9 @@ class DeterministicFindingDetector
                 $findingData = [
                     'category' => (string) ($catalog['category'] ?? 'other'),
                     'title' => (string) ($catalog['title'] ?? $issue->key),
-                    'summary' => (string) ($catalog['why_it_matters'] ?? $catalog['title'] ?? $issue->key),
+                    'summary' => is_string($issue->summary) && $issue->summary !== ''
+                        ? $issue->summary
+                        : (string) ($catalog['why_it_matters'] ?? $catalog['title'] ?? $issue->key),
                     'evidence_paths' => array_keys($issue->evidence),
                     'severity' => $issue->severity,
                 ];

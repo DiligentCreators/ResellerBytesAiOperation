@@ -72,7 +72,7 @@ interface WhmcsDataSource
     public function securityFlags(): ?array;
 
     /**
-     * @return array{disk_free_percent: ?float, disk_free_bytes: ?int}|null
+     * @return array{disk_free_percent: ?float, disk_free_bytes: ?int, disk_total_bytes: ?int, disk_scope: string}|null
      */
     public function hostDiskStats(string $root): ?array;
 
