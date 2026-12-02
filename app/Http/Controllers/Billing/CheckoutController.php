@@ -228,6 +228,8 @@ class CheckoutController extends Controller
             'billing_plan_change_already_pending' => BillingCustomerMessages::CHECKOUT_PLAN_CHANGE_PENDING,
             'billing_plan_change_status_invalid', 'billing_plan_change_invalid',
             'billing_plan_not_checkoutable', 'billing_plan_price_missing' => BillingCustomerMessages::CHECKOUT_PLAN_NEEDS_PRICING,
+            'billing_plan_prices_unconfirmed' => BillingCustomerMessages::CHECKOUT_PRICES_UNCONFIRMED,
+            'billing_kelviq_plan_identifier_missing' => BillingCustomerMessages::CHECKOUT_PLAN_IDENTIFIER_MISSING,
             'billing_period_invalid', 'billing_interval_inactive',
             'billing_details_incomplete', 'billing_email_invalid', 'billing_country_invalid' => BillingCustomerMessages::CHECKOUT_GENERIC_FAILURE,
             default => BillingCustomerMessages::CHECKOUT_GENERIC_FAILURE,

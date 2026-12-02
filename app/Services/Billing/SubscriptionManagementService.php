@@ -115,6 +115,14 @@ class SubscriptionManagementService
                     throw new InvalidArgumentException('billing_trial_requires_paid_checkout');
                 }
 
+                $gatewayDriver = app(PaymentGatewayManager::class)->driver()->driver();
+                if ($plan->prices_confirmed_at === null || Plan::catalogHasUnconfirmedPrices()) {
+                    throw new InvalidArgumentException('billing_plan_prices_unconfirmed');
+                }
+                if ($gatewayDriver === 'kelviq' && $plan->kelviqPlanIdentifierForPeriod($billingPeriod) === null) {
+                    throw new InvalidArgumentException('billing_kelviq_plan_identifier_missing');
+                }
+
                 $targetAmount = $plan->priceForPeriod($billingPeriod);
                 if ($current->plan_code === $plan->code && $current->unit_amount_minor === $targetAmount) {
                     throw new InvalidArgumentException('billing_plan_unchanged');

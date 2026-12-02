@@ -16,6 +16,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 uses(RefreshDatabase::class);
@@ -24,8 +25,8 @@ beforeEach(function () {
     config([
         'billing.default_gateway' => 'sandbox',
         'billing.kelviq.mode' => 'sandbox',
-        'billing.kelviq.api_key' => 'kq_test_api_key_long',
-        'billing.kelviq.webhook_secret' => 'kq_whsec_test_secret',
+        'billing.kelviq.api_key' => 'kq_'.Str::random(24),
+        'billing.kelviq.webhook_secret' => 'kq_whsec_'.Str::random(32),
         'billing.kelviq.sandbox_base_url' => 'https://sandboxapi.kelviq.com/api/v1',
         'billing.kelviq.live_base_url' => 'https://api.kelviq.com/api/v1',
     ]);
@@ -56,6 +57,7 @@ function trialFixture(array $planOverrides = []): array
         'yearly_active' => true,
         'price_monthly_minor' => 4900,
         'price_yearly_minor' => 49000,
+        'prices_confirmed_at' => now(),
         'kelviq_plan_identifier_monthly' => 'kq_starter_m',
         'kelviq_plan_identifier_yearly' => 'kq_starter_y',
     ], $planOverrides));
@@ -129,8 +131,8 @@ it('RB-2: paid checkout never applies trial days or sends trialPeriod to Kelviq'
     $settings = BillingGatewaySetting::query()->findOrFail(1);
     $settings->forceFill([
         'gateway' => 'kelviq',
-        'kelviq_sandbox_api_key' => 'kq_test_api_key_long',
-        'kelviq_sandbox_webhook_secret' => 'kq_whsec_test_secret',
+        'kelviq_sandbox_api_key' => 'kq_'.Str::random(24),
+        'kelviq_sandbox_webhook_secret' => 'kq_whsec_'.Str::random(32),
     ])->save();
 
     Http::preventStrayRequests();
@@ -215,15 +217,19 @@ it('flashes Trial started, ends with the end date after a no-card trial store', 
     CarbonImmutable::setTestNow();
 });
 
-it('sends trialPeriod to Kelviq when a card is required for trial', function () {
-    [$tenant, $user, $plan] = trialFixture(['trial_days' => 14]);
+it('sends trialPeriod to Kelviq when a card is required for trial and send_trial_period is on', function () {
+    [$tenant, $user, $plan] = trialFixture([
+        'trial_days' => 14,
+        'prices_confirmed_at' => now(),
+    ]);
     enableTrials(cardRequired: true);
     config()->set('billing.default_gateway', 'kelviq');
+    config()->set('billing.kelviq.send_trial_period', true);
     $settings = BillingGatewaySetting::query()->findOrFail(1);
     $settings->forceFill([
         'gateway' => 'kelviq',
-        'kelviq_sandbox_api_key' => 'kq_test_api_key_long',
-        'kelviq_sandbox_webhook_secret' => 'kq_whsec_test_secret',
+        'kelviq_sandbox_api_key' => 'kq_'.Str::random(24),
+        'kelviq_sandbox_webhook_secret' => 'kq_whsec_'.Str::random(32),
     ])->save();
 
     Http::preventStrayRequests();
@@ -260,6 +266,43 @@ it('sends trialPeriod to Kelviq when a card is required for trial', function () 
     });
 });
 
+it('omits trialPeriod on card-required Kelviq trials when send_trial_period is off', function () {
+    [$tenant, $user, $plan] = trialFixture([
+        'trial_days' => 14,
+        'prices_confirmed_at' => now(),
+    ]);
+    enableTrials(cardRequired: true);
+    config()->set('billing.default_gateway', 'kelviq');
+    config()->set('billing.kelviq.send_trial_period', false);
+    BillingGatewaySetting::query()->findOrFail(1)->forceFill([
+        'gateway' => 'kelviq',
+        'kelviq_sandbox_api_key' => 'kq_'.Str::random(24),
+        'kelviq_sandbox_webhook_secret' => 'kq_whsec_'.Str::random(32),
+    ])->save();
+
+    Http::preventStrayRequests();
+    Http::fake([
+        'https://sandboxapi.kelviq.com/api/v1/customers/*' => Http::response(['customerId' => 'acct'], 201),
+        'https://sandboxapi.kelviq.com/api/v1/checkout/*' => Http::response([
+            'checkoutUrl' => 'https://www.kelviq.com/checkout/cs_trial/',
+            'checkoutSessionId' => 'cs_trial',
+        ], 201),
+    ]);
+
+    app(TrialService::class)->begin($tenant->id, $user, $plan, 'monthly', trialDetails());
+
+    Http::assertSent(function ($request) {
+        if (! str_ends_with($request->url(), '/checkout/')) {
+            return false;
+        }
+
+        $data = $request->data();
+
+        return ($data['metadata']['checkout_kind'] ?? null) === 'trial'
+            && ! array_key_exists('trialPeriod', $data);
+    });
+});
+
 it('converts a no-card trial to a paid subscription with a full period after sandbox approval', function () {
     [$tenant, $user, $plan] = trialFixture();
     enableTrials(cardRequired: false);
@@ -279,6 +322,7 @@ it('converts a no-card trial to a paid subscription with a full period after san
         'yearly_active' => true,
         'price_monthly_minor' => 9900,
         'price_yearly_minor' => 99000,
+        'prices_confirmed_at' => now(),
         'kelviq_plan_identifier_monthly' => 'kq_growth_m',
         'kelviq_plan_identifier_yearly' => 'kq_growth_y',
     ]);
@@ -354,6 +398,7 @@ it('rejects plan changes on a convertible trial without creating a proration inv
         'yearly_active' => true,
         'price_monthly_minor' => 9900,
         'price_yearly_minor' => 99000,
+        'prices_confirmed_at' => now(),
         'kelviq_plan_identifier_monthly' => 'kq_pro_m',
         'kelviq_plan_identifier_yearly' => 'kq_pro_y',
     ]);

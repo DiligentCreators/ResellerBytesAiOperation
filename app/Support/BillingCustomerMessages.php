@@ -40,4 +40,8 @@ final class BillingCustomerMessages
     public const CHECKOUT_FORBIDDEN = 'You do not have permission to manage billing for this workspace.';
 
     public const CHECKOUT_PLAN_NEEDS_PRICING = 'This plan is not available for purchase yet. A platform admin must set prices first.';
+
+    public const CHECKOUT_PRICES_UNCONFIRMED = 'Checkout is temporarily unavailable while catalog prices are confirmed by the platform team. Please try again shortly.';
+
+    public const CHECKOUT_PLAN_IDENTIFIER_MISSING = 'Checkout is temporarily unavailable for this plan. The payment provider plan mapping is not ready yet. Please try again shortly.';
 }
