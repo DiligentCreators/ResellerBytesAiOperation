@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
+use Tests\Support\AiBudgetTestHelpers;
 
 function makeBudgetDiagnosticRun(int $attempts = 1, ?Tenant $tenant = null): DiagnosticRun
 {
@@ -54,9 +55,7 @@ beforeEach(function () {
     config()->set('ai_budget.tenant_monthly_limit_micro_usd', 50_000_000);
     config()->set('ai_budget.max_input_bytes', 65_536);
     config()->set('ai_budget.max_output_tokens', 3_000);
-    $priceCards = config('ai_budget.price_cards');
-    $priceCards['gpt-5.6-sol']['valid_until'] = '2099-12-31T23:59:59Z';
-    config()->set('ai_budget.price_cards', $priceCards);
+    AiBudgetTestHelpers::ensurePriceCardsValid();
 });
 
 afterEach(function () {
@@ -289,9 +288,7 @@ it('settles an old attempt using its stored price rates after the price card exp
     $attempt = $service->reserve($run, 'gpt-5.6-sol', '2026-11-12.1');
 
     $service->markSubmitted($attempt);
-    $priceCards = config('ai_budget.price_cards');
-    $priceCards['gpt-5.6-sol']['valid_until'] = '2026-11-11T23:59:59Z';
-    config()->set('ai_budget.price_cards', $priceCards);
+    AiBudgetTestHelpers::expirePriceCard();
 
     $service->settle($attempt, [
         'input_tokens' => 1_000,
@@ -305,9 +302,7 @@ it('settles an old attempt using its stored price rates after the price card exp
 });
 
 it('refuses to reserve against an expired model price card', function () {
-    $priceCards = config('ai_budget.price_cards');
-    $priceCards['gpt-5.6-sol']['valid_until'] = '2026-11-11T23:59:59Z';
-    config()->set('ai_budget.price_cards', $priceCards);
+    AiBudgetTestHelpers::expirePriceCard();
     $run = makeBudgetDiagnosticRun();
 
     expect(fn () => app(AiBudgetService::class)->reserve($run, 'gpt-5.6-sol', '2026-11-12.1'))
