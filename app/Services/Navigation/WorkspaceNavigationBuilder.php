@@ -2,9 +2,11 @@
 
 namespace App\Services\Navigation;
 
+use App\Models\TenantMembership;
 use App\Models\User;
 use App\Services\CentralStaffAuthorization;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 
 class WorkspaceNavigationBuilder
 {
@@ -13,19 +15,17 @@ class WorkspaceNavigationBuilder
     /**
      * Build shared navigation props for customer and platform sidebars.
      *
+     * @param  Collection<int, TenantMembership>|null  $memberships  Optional preloaded active memberships.
      * @return array{
      *     customer: list<array{title: string, href: string, children?: list<array{title: string, href: string, children?: list<array{title: string, href: string}>}>}>,
      *     platform: list<array{title: string, href: string, children?: list<array{title: string, href: string}>}>
      * }
      */
-    public function forRequest(Request $request): array
+    public function forRequest(Request $request, ?Collection $memberships = null): array
     {
         /** @var User|null $user */
         $user = $request->user();
-        $tenantId = $user?->tenantMemberships()
-            ->where('status', 'active')
-            ->orderBy('created_at')
-            ->value('tenant_id');
+        $tenantId = $this->primaryTenantId($user, $memberships);
 
         $hasWorkspace = is_string($tenantId) && $tenantId !== '';
         $isPlatformOperator = $this->authorization->isPlatformOperator($user);
@@ -35,6 +35,29 @@ class WorkspaceNavigationBuilder
             'customer' => $showCustomer ? $this->customerItems($tenantId) : [],
             'platform' => $isPlatformOperator ? $this->platformItems($user) : [],
         ];
+    }
+
+    /**
+     * @param  Collection<int, TenantMembership>|null  $memberships
+     */
+    private function primaryTenantId(?User $user, ?Collection $memberships): ?string
+    {
+        if ($memberships !== null) {
+            $fromMemberships = $memberships->first()?->tenant_id;
+
+            return is_string($fromMemberships) && $fromMemberships !== '' ? $fromMemberships : null;
+        }
+
+        if ($user === null) {
+            return null;
+        }
+
+        $tenantId = $user->tenantMemberships()
+            ->where('status', 'active')
+            ->orderBy('created_at')
+            ->value('tenant_id');
+
+        return is_string($tenantId) && $tenantId !== '' ? $tenantId : null;
     }
 
     /**

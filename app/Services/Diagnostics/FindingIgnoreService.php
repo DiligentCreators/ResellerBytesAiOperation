@@ -5,6 +5,7 @@ namespace App\Services\Diagnostics;
 use App\Models\DiagnosticFinding;
 use App\Models\User;
 use App\Services\Audit\AuditEventWriter;
+use App\Services\Dashboard\TenantDashboardCache;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -23,7 +24,10 @@ class FindingIgnoreService
         self::SNOOZE_FOREVER,
     ];
 
-    public function __construct(private readonly AuditEventWriter $audit) {}
+    public function __construct(
+        private readonly AuditEventWriter $audit,
+        private readonly TenantDashboardCache $dashboardCache,
+    ) {}
 
     public function ignore(DiagnosticFinding $finding, User $actor, string $snooze): DiagnosticFinding
     {
@@ -62,6 +66,10 @@ class FindingIgnoreService
                 'occurred_at' => now(),
             ]);
 
+            if (is_string($locked->tenant_id) && $locked->tenant_id !== '') {
+                $this->dashboardCache->flushTenant($locked->tenant_id);
+            }
+
             return $locked->fresh() ?? $locked;
         });
     }
@@ -90,6 +98,10 @@ class FindingIgnoreService
                 ],
                 'occurred_at' => now(),
             ]);
+
+            if (is_string($locked->tenant_id) && $locked->tenant_id !== '') {
+                $this->dashboardCache->flushTenant($locked->tenant_id);
+            }
 
             return $locked->fresh() ?? $locked;
         });

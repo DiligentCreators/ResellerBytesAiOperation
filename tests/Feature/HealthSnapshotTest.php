@@ -157,9 +157,10 @@ it('isolates health snapshots by tenant on the dashboard', function () {
             ->component('dashboard')
             ->has('health.score')
             ->has('health.sparkline')
-            ->has('needsYouNow')
-            ->has('timeSaved')
-            ->has('installations'));
+            ->loadDeferredProps(fn ($deferred) => $deferred
+                ->has('needsYouNow')
+                ->has('timeSaved')
+                ->has('installations')));
 
     expect(
         WhmcsHealthSnapshot::query()->where('tenant_id', $a['tenant']->id)->count()

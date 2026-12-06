@@ -2,21 +2,33 @@
 
 namespace App\Services\Health;
 
+use App\Models\DiagnosticFinding;
 use App\Models\DiagnosticRun;
 use App\Models\Tenant;
+use App\Models\TenantMembership;
 use App\Models\User;
 use App\Models\WhmcsHealthSnapshot;
 use App\Models\WhmcsIntegration;
+use App\Services\Dashboard\TenantDashboardCache;
 use App\Services\Dashboard\TopOpenFindingSelector;
+use App\Services\Diagnostics\CurrentOpenFindingsLoader;
 use App\Services\Diagnostics\WhmcsIssueCatalog;
 use App\Services\Tenancy\TenantRecordQuery;
+use App\Support\Database\JsonPathExpression;
+use Illuminate\Support\Collection;
 
 class HealthDashboardPresenter
 {
+    private ?Tenant $resolvedPrimaryTenant = null;
+
+    private bool $primaryTenantResolved = false;
+
     public function __construct(
         private readonly TenantRecordQuery $tenantRecords,
         private readonly TimeSavedCalculator $timeSaved,
         private readonly TopOpenFindingSelector $topOpenFindingSelector,
+        private readonly CurrentOpenFindingsLoader $openFindings,
+        private readonly TenantDashboardCache $dashboardCache,
     ) {}
 
     /**
@@ -46,8 +58,8 @@ class HealthDashboardPresenter
             'low_score_next_step' => null,
         ];
 
-        $tenantIds = $this->tenantIds($user);
-        if ($tenantIds === []) {
+        $tenant = $this->primaryTenant($user);
+        if ($tenant === null) {
             return [
                 'score' => null,
                 'change_vs_last_week' => null,
@@ -57,54 +69,67 @@ class HealthDashboardPresenter
             ];
         }
 
-        $from = now('UTC')->subDays(29)->startOfDay();
-        $rows = WhmcsHealthSnapshot::query()
-            ->whereIn('tenant_id', $tenantIds)
-            ->whereDate('captured_on', '>=', $from->toDateString())
-            ->orderBy('captured_on')
-            ->get(['captured_on', 'score']);
+        $openFindings = $this->openFindings->openForUser($user);
+        $openCounts = $this->countSeverities($openFindings);
+        $topFinding = $this->mapTopFinding($openFindings);
 
-        $byDay = [];
-        foreach ($rows as $row) {
-            $day = $row->captured_on?->toDateString();
-            if ($day === null) {
-                continue;
-            }
-            // Workspace roll-up: average across installations for the day.
-            $byDay[$day] ??= ['sum' => 0, 'count' => 0];
-            $byDay[$day]['sum'] += (int) $row->score;
-            $byDay[$day]['count']++;
-        }
+        $cached = $this->dashboardCache->remember(
+            (string) $tenant->id,
+            'health_card',
+            function () use ($tenant): array {
+                $from = now('UTC')->subDays(29)->startOfDay();
+                $rows = WhmcsHealthSnapshot::query()
+                    ->where('tenant_id', $tenant->id)
+                    ->whereDate('captured_on', '>=', $from->toDateString())
+                    ->orderBy('captured_on')
+                    ->get(['captured_on', 'score']);
 
-        $sparkline = [];
-        for ($i = 29; $i >= 0; $i--) {
-            $day = now('UTC')->subDays($i)->toDateString();
-            if (! isset($byDay[$day])) {
-                continue;
-            }
-            $sparkline[] = [
-                'date' => $day,
-                'score' => (int) round($byDay[$day]['sum'] / max(1, $byDay[$day]['count'])),
-            ];
-        }
+                $byDay = [];
+                foreach ($rows as $row) {
+                    $day = $row->captured_on?->toDateString();
+                    if ($day === null) {
+                        continue;
+                    }
+                    $byDay[$day] ??= ['sum' => 0, 'count' => 0];
+                    $byDay[$day]['sum'] += (int) $row->score;
+                    $byDay[$day]['count']++;
+                }
 
-        $latest = $sparkline === [] ? null : $sparkline[array_key_last($sparkline)]['score'];
-        $weekAgoDay = now('UTC')->subDays(7)->toDateString();
-        $weekAgo = null;
-        foreach ($sparkline as $point) {
-            if ($point['date'] <= $weekAgoDay) {
-                $weekAgo = $point['score'];
-            }
-        }
+                $sparkline = [];
+                for ($i = 29; $i >= 0; $i--) {
+                    $day = now('UTC')->subDays($i)->toDateString();
+                    if (! isset($byDay[$day])) {
+                        continue;
+                    }
+                    $sparkline[] = [
+                        'date' => $day,
+                        'score' => (int) round($byDay[$day]['sum'] / max(1, $byDay[$day]['count'])),
+                    ];
+                }
 
-        $openCounts = $this->openFindingCounts($user);
-        $topFinding = $this->topOpenFinding($user);
-        $explanation = $this->lowScoreExplanation($latest, $openCounts, $topFinding);
+                $latest = $sparkline === [] ? null : $sparkline[array_key_last($sparkline)]['score'];
+                $weekAgoDay = now('UTC')->subDays(7)->toDateString();
+                $weekAgo = null;
+                foreach ($sparkline as $point) {
+                    if ($point['date'] <= $weekAgoDay) {
+                        $weekAgo = $point['score'];
+                    }
+                }
+
+                return [
+                    'score' => $latest,
+                    'change_vs_last_week' => ($latest !== null && $weekAgo !== null) ? ($latest - $weekAgo) : null,
+                    'sparkline' => $sparkline,
+                ];
+            },
+        );
+
+        $explanation = $this->lowScoreExplanation($cached['score'], $openCounts, $topFinding);
 
         return [
-            'score' => $latest,
-            'change_vs_last_week' => ($latest !== null && $weekAgo !== null) ? ($latest - $weekAgo) : null,
-            'sparkline' => $sparkline,
+            'score' => $cached['score'],
+            'change_vs_last_week' => $cached['change_vs_last_week'],
+            'sparkline' => $cached['sparkline'],
             'last_scan_clean' => $lastScanClean,
             'open_critical_count' => $openCounts['critical'],
             'open_warning_count' => $openCounts['warning'],
@@ -130,12 +155,7 @@ class HealthDashboardPresenter
      */
     public function needsYouNow(?User $user, int $limit = 3): array
     {
-        $findings = $this->tenantRecords->findings($user)
-            ->with(['diagnosticRun.integration:id,name'])
-            ->currentIssues()
-            ->active()
-            ->notIgnored()
-            ->get();
+        $findings = $this->openFindings->openForUser($user);
 
         /** @var list<array{id: string, title: string, severity: string, issue_key: string|null, fix_mode: string|null, priority: int, installation: string|null, primary_action: 'fix_now'|'start_guide'|'review'}> $items */
         $items = [];
@@ -207,45 +227,66 @@ class HealthDashboardPresenter
      */
     public function recoveredThisMonth(?User $user): ?array
     {
-        $tenantIds = $this->tenantIds($user);
-        if ($tenantIds === []) {
+        $tenant = $this->primaryTenant($user);
+        if ($tenant === null) {
             return null;
         }
 
-        $start = now('UTC')->startOfMonth();
-        $runs = DiagnosticRun::query()
-            ->whereIn('tenant_id', $tenantIds)
-            ->where('received_at', '>=', $start)
-            ->orderByDesc('received_at')
-            ->get(['id', 'integration_id', 'payload', 'received_at']);
+        /** @var array{amount: float, display: string}|null $cached */
+        $cached = $this->dashboardCache->remember(
+            (string) $tenant->id,
+            'recovered_month',
+            function () use ($tenant): ?array {
+                $start = now('UTC')->startOfMonth();
+                $candidates = DiagnosticRun::query()
+                    ->where('tenant_id', $tenant->id)
+                    ->where('received_at', '>=', $start)
+                    ->orderByDesc('received_at')
+                    ->get(['id', 'integration_id']);
 
-        $latestPerIntegration = [];
-        foreach ($runs as $run) {
-            if (isset($latestPerIntegration[$run->integration_id])) {
-                continue;
-            }
-            $latestPerIntegration[$run->integration_id] = $run;
-        }
+                $latestIds = [];
+                foreach ($candidates as $run) {
+                    if (isset($latestIds[$run->integration_id])) {
+                        continue;
+                    }
+                    $latestIds[$run->integration_id] = $run->id;
+                }
 
-        $total = 0.0;
-        $hasData = false;
-        foreach ($latestPerIntegration as $run) {
-            $raw = data_get($run->payload, 'whmcs.billing.recovered_paid_7d_total');
-            if (! is_numeric($raw) && ! (is_string($raw) && is_numeric($raw))) {
-                continue;
-            }
-            $hasData = true;
-            $total += (float) $raw;
-        }
+                if ($latestIds === []) {
+                    return null;
+                }
 
-        if (! $hasData || $total <= 0) {
-            return null;
-        }
+                $rows = DiagnosticRun::query()
+                    ->whereIn('id', array_values($latestIds))
+                    ->select([
+                        'id',
+                        JsonPathExpression::recoveredPaid7dTotal(),
+                    ])
+                    ->get();
 
-        return [
-            'amount' => round($total, 2),
-            'display' => number_format($total, 2, '.', ''),
-        ];
+                $total = 0.0;
+                $hasData = false;
+                foreach ($rows as $row) {
+                    $raw = $row->getAttribute('recovered_paid_7d_total');
+                    if (! is_numeric($raw) && ! (is_string($raw) && is_numeric($raw))) {
+                        continue;
+                    }
+                    $hasData = true;
+                    $total += (float) $raw;
+                }
+
+                if (! $hasData || $total <= 0) {
+                    return null;
+                }
+
+                return [
+                    'amount' => round($total, 2),
+                    'display' => number_format($total, 2, '.', ''),
+                ];
+            },
+        );
+
+        return $cached;
     }
 
     /**
@@ -263,6 +304,10 @@ class HealthDashboardPresenter
      */
     public function installationsStatus(?User $user): array
     {
+        $openByIntegration = $this->openFindings->openForUser($user)
+            ->groupBy(fn (DiagnosticFinding $finding): string => (string) $finding->diagnosticRun->integration_id)
+            ->map->count();
+
         $integrations = $this->tenantRecords->integrations($user)
             ->withCount(['diagnosticRuns as diagnostic_runs_count'])
             ->orderBy('name')
@@ -279,11 +324,7 @@ class HealthDashboardPresenter
                 'last_heartbeat_at' => $integration->last_heartbeat_at?->toIso8601String(),
                 'last_seen_at' => $integration->last_seen_at?->toIso8601String(),
                 'runs_count' => (int) $integration->diagnostic_runs_count,
-                'open_findings' => $this->tenantRecords->findings($user)
-                    ->currentIssues()
-                    ->whereHas('diagnosticRun', fn ($query) => $query->where('integration_id', $integration->id))
-                    ->active()
-                    ->count(),
+                'open_findings' => (int) ($openByIntegration[(string) $integration->id] ?? 0),
                 'addon_version' => $integration->addon_version,
             ];
         }
@@ -292,22 +333,25 @@ class HealthDashboardPresenter
     }
 
     /**
+     * @param  Collection<int, DiagnosticFinding>  $findings
      * @return array{critical: int, warning: int, info: int, total: int}
      */
-    private function openFindingCounts(?User $user): array
+    private function countSeverities(Collection $findings): array
     {
-        if ($user === null) {
-            return ['critical' => 0, 'warning' => 0, 'info' => 0, 'total' => 0];
+        $critical = 0;
+        $warning = 0;
+        $info = 0;
+
+        foreach ($findings as $finding) {
+            $severity = strtolower((string) $finding->severity);
+            if ($severity === 'critical') {
+                $critical++;
+            } elseif ($severity === 'warning') {
+                $warning++;
+            } else {
+                $info++;
+            }
         }
-
-        $base = $this->tenantRecords->findings($user)
-            ->currentIssues()
-            ->active()
-            ->notIgnored();
-
-        $critical = (clone $base)->where('severity', 'critical')->count();
-        $warning = (clone $base)->where('severity', 'warning')->count();
-        $info = (clone $base)->where('severity', 'info')->count();
 
         return [
             'critical' => $critical,
@@ -318,22 +362,12 @@ class HealthDashboardPresenter
     }
 
     /**
+     * @param  Collection<int, DiagnosticFinding>  $findings
      * @return array{id: string, title: string}|null
      */
-    private function topOpenFinding(?User $user): ?array
+    private function mapTopFinding(Collection $findings): ?array
     {
-        if ($user === null) {
-            return null;
-        }
-
-        $top = $this->topOpenFindingSelector->select(
-            $this->tenantRecords->findings($user)
-                ->currentIssues()
-                ->active()
-                ->notIgnored()
-                ->get(),
-        );
-
+        $top = $this->topOpenFindingSelector->select($findings);
         if ($top === null) {
             return null;
         }
@@ -375,35 +409,25 @@ class HealthDashboardPresenter
         ];
     }
 
-    /**
-     * @return list<string>
-     */
-    private function tenantIds(?User $user): array
-    {
-        if ($user === null) {
-            return [];
-        }
-
-        return array_values($user->tenantMemberships()
-            ->where('status', 'active')
-            ->pluck('tenant_id')
-            ->map(fn ($id): string => (string) $id)
-            ->all());
-    }
-
     private function primaryTenant(?User $user): ?Tenant
     {
+        if ($this->primaryTenantResolved) {
+            return $this->resolvedPrimaryTenant;
+        }
+
+        $this->primaryTenantResolved = true;
+
         if ($user === null) {
-            return null;
+            return $this->resolvedPrimaryTenant = null;
         }
 
         $membership = $user->tenantMemberships()
-            ->where('status', 'active')
+            ->where('status', TenantMembership::STATUS_ACTIVE)
             ->whereHas('tenant', fn ($q) => $q->where('status', Tenant::STATUS_ACTIVE))
             ->with('tenant')
             ->orderBy('created_at')
             ->first();
 
-        return $membership?->tenant;
+        return $this->resolvedPrimaryTenant = $membership?->tenant;
     }
 }

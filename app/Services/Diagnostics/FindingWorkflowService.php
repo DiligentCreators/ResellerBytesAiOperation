@@ -6,13 +6,17 @@ use App\Models\DiagnosticFinding;
 use App\Models\TenantMembership;
 use App\Models\User;
 use App\Services\Audit\AuditEventWriter;
+use App\Services\Dashboard\TenantDashboardCache;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 class FindingWorkflowService
 {
-    public function __construct(private readonly AuditEventWriter $audit) {}
+    public function __construct(
+        private readonly AuditEventWriter $audit,
+        private readonly TenantDashboardCache $dashboardCache,
+    ) {}
 
     /**
      * @param  array{status?: string, assignee_user_id?: int|null, status_note?: string|null}  $input
@@ -76,6 +80,10 @@ class FindingWorkflowService
                 ],
                 'occurred_at' => now(),
             ]);
+
+            if (is_string($locked->tenant_id) && $locked->tenant_id !== '') {
+                $this->dashboardCache->flushTenant($locked->tenant_id);
+            }
 
             return $locked->fresh(['assignee', 'recommendations', 'diagnosticRun.integration']) ?? $locked;
         });

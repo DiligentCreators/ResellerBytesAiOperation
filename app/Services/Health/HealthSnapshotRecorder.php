@@ -6,6 +6,7 @@ use App\Models\DiagnosticFinding;
 use App\Models\DiagnosticRun;
 use App\Models\WhmcsHealthSnapshot;
 use App\Models\WhmcsIntegration;
+use App\Services\Dashboard\TenantDashboardCache;
 use App\Services\Diagnostics\FindingContinuityService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +16,7 @@ class HealthSnapshotRecorder
     public function __construct(
         private readonly HealthScoreCalculator $calculator,
         private readonly FindingContinuityService $continuity,
+        private readonly TenantDashboardCache $dashboardCache,
     ) {}
 
     public function recomputeForIntegration(WhmcsIntegration $integration, ?DiagnosticRun $run = null): ?WhmcsHealthSnapshot
@@ -66,11 +68,16 @@ class HealthSnapshotRecorder
 
             if ($existing !== null) {
                 $existing->fill($attributes)->save();
-
-                return $existing->refresh();
+                $snapshot = $existing->refresh();
+            } else {
+                $snapshot = WhmcsHealthSnapshot::query()->create($attributes);
             }
 
-            return WhmcsHealthSnapshot::query()->create($attributes);
+            if (is_string($integration->tenant_id) && $integration->tenant_id !== '') {
+                $this->dashboardCache->flushTenant($integration->tenant_id);
+            }
+
+            return $snapshot;
         });
     }
 

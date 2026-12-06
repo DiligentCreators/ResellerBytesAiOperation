@@ -10,6 +10,9 @@ use App\Events\InstallationHeartbeatStateChanged;
 use App\Listeners\RecomputeHealthScoreOnHeartbeatChange;
 use App\Services\Alerts\AlertDispatcher;
 use App\Services\Audit\S3AuditCheckpointObjectStore;
+use App\Services\CentralStaffAuthorization;
+use App\Services\Dashboard\TenantDashboardCache;
+use App\Services\Diagnostics\CurrentOpenFindingsLoader;
 use App\Services\Diagnostics\Rules\IssueRule;
 use App\Services\Diagnostics\Rules\IssueRuleRegistry;
 use App\Services\Mail\CentralOutboundMailer;
@@ -46,6 +49,9 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(HostDnsResolver::class, PhpHostDnsResolver::class);
         $this->app->singleton(PlatformSettingsRegistry::class);
         $this->app->singleton(PlatformSettings::class);
+        $this->app->singleton(CentralStaffAuthorization::class);
+        $this->app->singleton(TenantDashboardCache::class);
+        $this->app->scoped(CurrentOpenFindingsLoader::class);
         $this->app->singleton(IssueRuleRegistry::class, function ($app): IssueRuleRegistry {
             $rules = array_map(
                 static fn (string $class): IssueRule => $app->make($class),
