@@ -17,6 +17,11 @@ use App\Services\Diagnostics\WhmcsDiagnosticAnalyzer;
 use App\Services\Diagnostics\WhmcsIssueCatalog;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Support\AiBudgetTestHelpers;
+
+beforeEach(function () {
+    AiBudgetTestHelpers::ensurePriceCardsValid();
+});
 
 function makeDedupeWorkspace(array $payload = []): array
 {
