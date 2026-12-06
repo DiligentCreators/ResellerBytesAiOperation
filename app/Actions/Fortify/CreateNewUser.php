@@ -8,8 +8,10 @@ use App\Models\User;
 use App\Services\Tenancy\TenantProvisioningService;
 use App\Support\CountryCodes;
 use App\Support\RegistrationPolicy;
+use App\Support\SignupEmailDomainPolicy;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Fortify\Contracts\CreatesNewUsers;
@@ -21,6 +23,7 @@ class CreateNewUser implements CreatesNewUsers
     public function __construct(
         private readonly TenantProvisioningService $tenants,
         private readonly RegistrationPolicy $registration,
+        private readonly SignupEmailDomainPolicy $signupEmailDomains,
     ) {}
 
     /**
@@ -31,10 +34,14 @@ class CreateNewUser implements CreatesNewUsers
     public function create(array $input): User
     {
         // Rate limiting is enforced on register.store via ThrottleSensitiveAuthRequests
-        // (named limiter `register` — 5/min/IP), including invalid payloads.
+        // (named limiter `register` — 5/min per IP and per email), including invalid payloads.
         // EnsureRegistrationIsOpen blocks the route; this is defense in depth.
         if (! $this->registration->isOpen()) {
             abort(403, RegistrationPolicy::CLOSED_MESSAGE);
+        }
+
+        if (isset($input['email']) && is_string($input['email'])) {
+            $input['email'] = Str::lower(trim($input['email']));
         }
 
         Validator::make($input, [
@@ -48,7 +55,18 @@ class CreateNewUser implements CreatesNewUsers
         ], [
             'website.max' => 'Registration could not be completed.',
             'terms.accepted' => 'You must accept the terms of service to create an account.',
-        ])->validate();
+        ])->after(function (\Illuminate\Validation\Validator $validator) use ($input): void {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $email = (string) ($input['email'] ?? '');
+            $result = $this->signupEmailDomains->evaluate($email);
+
+            if (! $result['allowed']) {
+                $validator->errors()->add('email', $result['message'] ?? SignupEmailDomainPolicy::BLOCKED_MESSAGE);
+            }
+        })->validate();
 
         return DB::transaction(function () use ($input): User {
             $user = User::query()->create([

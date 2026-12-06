@@ -8,7 +8,8 @@ use Illuminate\Routing\Middleware\ThrottleRequests;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Fortify password-reset POSTs are unthrottled by default; apply named limiters by route.
+ * Fortify password-reset / verification-resend / register POSTs need named limiters.
+ * Login is throttled by Fortify itself via config('fortify.limiters.login').
  */
 class ThrottleSensitiveAuthRequests
 {
@@ -19,7 +20,7 @@ class ThrottleSensitiveAuthRequests
     {
         $limiter = match (true) {
             $request->routeIs('password.email', 'password.update') => 'password-reset',
-            $request->routeIs('verification.send') => 'verification',
+            // verification.send / verification.verify already use throttle:verification via Fortify.
             // Fortify does not attach config('fortify.limiters.register') to register.store.
             $request->routeIs('register.store') => 'register',
             default => null,

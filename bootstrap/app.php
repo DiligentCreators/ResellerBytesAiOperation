@@ -27,6 +27,7 @@ use App\Console\Commands\VerifyAuditAnchorCheckpoint;
 use App\Console\Commands\VerifyAuditIntegrity;
 use App\Http\Middleware\AuthenticateWhmcsIntegration;
 use App\Http\Middleware\CaptureOperationalMetrics;
+use App\Http\Middleware\EnsureEmailIsVerified;
 use App\Http\Middleware\EnsureRegistrationIsOpen;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -85,7 +86,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->validateCsrfTokens(except: [
             'webhooks/kelviq',
         ]);
-        $middleware->alias(['central.permission' => RequireCentralPermission::class]);
+        $middleware->alias([
+            'central.permission' => RequireCentralPermission::class,
+            'verified' => EnsureEmailIsVerified::class,
+        ]);
 
         // Keep WHMCS HMAC auth outside throttle/bindings so rejection logging sees
         // downstream 404/429 responses after a request has been authenticated.

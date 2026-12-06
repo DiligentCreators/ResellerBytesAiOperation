@@ -81,6 +81,7 @@ class FortifyServiceProvider extends ServiceProvider
 
         Fortify::verifyEmailView(fn (Request $request) => Inertia::render('auth/verify-email', [
             'status' => $request->session()->get('status'),
+            'verificationRequiredMessage' => $request->session()->get('verification_required_message'),
         ]));
 
         Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/two-factor-challenge'));
@@ -98,9 +99,12 @@ class FortifyServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('login', function (Request $request) {
-            $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
+            $email = Str::transliterate(Str::lower((string) $request->input(Fortify::username(), '')));
 
-            return Limit::perMinute(5)->by($throttleKey);
+            return [
+                Limit::perMinute(5)->by('login-ip:'.$request->ip()),
+                Limit::perMinute(5)->by('login-email:'.($email !== '' ? $email : $request->ip())),
+            ];
         });
 
         RateLimiter::for('passkeys', function (Request $request) {
@@ -110,20 +114,33 @@ class FortifyServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('register', function (Request $request) {
-            return Limit::perMinute(5)->by((string) $request->ip());
+            $email = Str::transliterate(Str::lower((string) $request->input('email', '')));
+
+            return [
+                Limit::perMinute(5)->by('register-ip:'.$request->ip()),
+                Limit::perMinute(5)->by('register-email:'.($email !== '' ? $email : $request->ip())),
+            ];
         });
 
         RateLimiter::for('password-reset', function (Request $request) {
             $email = Str::transliterate(Str::lower((string) $request->input('email', '')));
 
             return [
+                Limit::perMinute(5)->by('password-reset-email:'.($email !== '' ? $email : $request->ip())),
                 Limit::perMinute(5)->by($email.'|'.$request->ip()),
-                Limit::perMinute(20)->by($request->ip()),
+                Limit::perMinute(20)->by('password-reset-ip:'.$request->ip()),
             ];
         });
 
         RateLimiter::for('verification', function (Request $request) {
-            return Limit::perMinute(6)->by(($request->user()?->getAuthIdentifier() ?? $request->ip()).'|verify');
+            $user = $request->user();
+            $email = Str::transliterate(Str::lower((string) ($user->email ?? '')));
+            $userKey = (string) ($user->getAuthIdentifier() ?? $request->ip());
+
+            return [
+                Limit::perMinute(6)->by('verify-ip:'.$request->ip()),
+                Limit::perMinute(6)->by('verify-email:'.($email !== '' ? $email : $userKey)),
+            ];
         });
     }
 }

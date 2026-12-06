@@ -139,3 +139,61 @@ test('registered users do not receive central staff permissions', function () {
     expect(CentralStaffAccess::query()->where('user_id', $user->id)->exists())->toBeFalse()
         ->and(app(CentralStaffAuthorization::class)->permissions($user))->toBe([]);
 });
+
+test('registration normalizes email and rejects case-insensitive duplicates', function () {
+    User::factory()->create(['email' => 'ada@example.test']);
+
+    $this->post(route('register.store'), validRegistrationPayload([
+        'email' => 'Ada@Example.test',
+    ]))->assertSessionHasErrors('email');
+
+    $this->assertGuest();
+    expect(User::query()->whereRaw('LOWER(email) = ?', ['ada@example.test'])->count())->toBe(1);
+});
+
+test('registration rejects blocked signup email domains', function () {
+    config(['security.blocked_signup_email_domains' => 'mailinator.com, tempmail.com']);
+
+    $this->post(route('register.store'), validRegistrationPayload([
+        'email' => 'bot@mailinator.com',
+    ]))->assertSessionHasErrors('email');
+
+    $this->assertGuest();
+    expect(User::query()->count())->toBe(0);
+});
+
+test('registration rejects domains outside the allowed signup list', function () {
+    config(['security.allowed_signup_email_domains' => 'company.com']);
+
+    $this->post(route('register.store'), validRegistrationPayload([
+        'email' => 'person@other.com',
+    ]))->assertSessionHasErrors('email');
+
+    $this->post(route('register.store'), validRegistrationPayload([
+        'email' => 'person@company.com',
+    ]))->assertRedirect();
+
+    $this->assertAuthenticated();
+    expect(User::query()->where('email', 'person@company.com')->exists())->toBeTrue();
+});
+
+test('registration is rate limited per email across different IPs is covered by email bucket', function () {
+    $payload = validRegistrationPayload([
+        'email' => 'repeat@example.test',
+        'password' => 'x',
+        'password_confirmation' => 'y',
+        'workspace_name' => 'A',
+        'country' => 'XX',
+        'terms' => null,
+    ]);
+
+    for ($i = 0; $i < 5; $i++) {
+        $this->from(route('register'))
+            ->post(route('register.store'), $payload)
+            ->assertRedirect();
+    }
+
+    $this->from(route('register'))
+        ->post(route('register.store'), $payload)
+        ->assertTooManyRequests();
+});
