@@ -119,17 +119,23 @@ type Props = {
         low_score_next_step?: string | null;
     };
     needsYouNow?: NeedsYouNowItem[] | undefined;
-    timeSaved?: {
-        hours: number;
-        hours_display: string;
-        value_usd: number;
-        value_display: string;
-        hourly_rate_usd: number;
-    } | null | undefined;
-    recovered?: {
-        amount: number;
-        display: string;
-    } | null | undefined;
+    timeSaved?:
+        | {
+              hours: number;
+              hours_display: string;
+              value_usd: number;
+              value_display: string;
+              hourly_rate_usd: number;
+          }
+        | null
+        | undefined;
+    recovered?:
+        | {
+              amount: number;
+              display: string;
+          }
+        | null
+        | undefined;
     addon: {
         version: string;
         download_available: boolean;
@@ -584,8 +590,7 @@ export default function Dashboard({
                             <CardContent className="pt-0">
                                 {needsYouNow.length === 0 ? (
                                     <p className="text-sm text-muted-foreground">
-                                        All clear. We check again
-                                        automatically.
+                                        All clear. We check again automatically.
                                     </p>
                                 ) : (
                                     <ul className="space-y-3">
