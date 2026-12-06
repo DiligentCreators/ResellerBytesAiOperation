@@ -19,6 +19,8 @@ const statusToneMap: Record<string, StatusTone> = {
     verified: 'success',
     resolved: 'success',
     absent: 'success',
+    analyzed: 'success',
+    analysis_skipped: 'info',
     trialing: 'info',
     trial_started_no_charge: 'info',
     draft: 'info',
@@ -64,6 +66,7 @@ const statusLabelMap: Record<string, string> = {
     same_run: 'Same run',
     no_newer_run: 'No newer run',
     absent: 'Gone in the latest check',
+    analysis_skipped: 'AI skipped (unchanged)',
 };
 
 type StatusBadgeProps = {

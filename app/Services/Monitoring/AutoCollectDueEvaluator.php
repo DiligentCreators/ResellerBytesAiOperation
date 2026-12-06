@@ -5,11 +5,16 @@ namespace App\Services\Monitoring;
 use App\Models\DiagnosticRun;
 use App\Models\WhmcsIntegration;
 use App\Services\PlatformSettings;
+use App\Services\Tenancy\TenantResourceLimitService;
 use Illuminate\Support\Carbon;
 
 class AutoCollectDueEvaluator
 {
-    public function __construct(private readonly PlatformSettings $settings) {}
+    public function __construct(
+        private readonly PlatformSettings $settings,
+        private readonly TenantResourceLimitService $resourceLimits,
+        private readonly PlanAutoCollectIntervalResolver $planIntervals,
+    ) {}
 
     public function isDue(WhmcsIntegration $integration): bool
     {
@@ -17,8 +22,11 @@ class AutoCollectDueEvaluator
             return false;
         }
 
-        $intervalMinutes = $this->intSetting('monitoring.auto_collect_interval_minutes', 60);
-        $maxPerDay = $this->intSetting('monitoring.max_snapshots_per_install_per_day', 48);
+        $platformInterval = $this->intSetting('monitoring.auto_collect_interval_minutes', 5);
+        $platformMaxPerDay = $this->intSetting('monitoring.max_snapshots_per_install_per_day', 288);
+        $paced = $this->planIntervals->forIntegration($integration, $platformInterval, $platformMaxPerDay);
+        $intervalMinutes = $paced['interval_minutes'];
+        $maxPerDay = $paced['max_per_day'];
 
         $lastAutoCollect = $integration->getAttribute('last_auto_collect_at');
         if ($lastAutoCollect !== null) {
@@ -39,7 +47,18 @@ class AutoCollectDueEvaluator
             ->where('received_at', '>=', $dayStart)
             ->count();
 
-        return $todayCount < $maxPerDay;
+        if ($todayCount >= $maxPerDay) {
+            return false;
+        }
+
+        $tenantId = $integration->tenant_id;
+        if (is_string($tenantId) && $tenantId !== '') {
+            if (! $this->resourceLimits->hasDiagnosticCapacity($tenantId)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function intSetting(string $key, int $default): int

@@ -27,7 +27,7 @@ export const helpText = {
     scheduledTask:
         "WHMCS already runs a task every few minutes. The add-on uses it to say 'I am alive' to us.",
     automaticChecks:
-        'How often we automatically look at your WHMCS. Default every 60 minutes.',
+        'How often we automatically look at your WHMCS. Fastest cadence is every 5 minutes; your plan may collect less often so you stay within your monthly diagnostics allowance.',
     backupConnection:
         'Optional. Only used when a fix cannot be applied directly. You can skip it.',
     downloadFingerprint:
