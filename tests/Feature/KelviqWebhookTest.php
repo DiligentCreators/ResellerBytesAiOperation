@@ -3,13 +3,17 @@
 use App\Jobs\ProcessBillingWebhookReconcile;
 use App\Models\Plan;
 use App\Models\Tenant;
+use App\Models\TenantBillingAdjustment;
+use App\Models\TenantBillingPayment;
 use App\Models\TenantBillingWebhookEvent;
 use App\Models\TenantMembership;
 use App\Models\User;
 use App\Services\Billing\CheckoutService;
+use App\Services\Billing\SubscriptionManagementService;
 use Database\Seeders\PlanSeeder;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 
 function kelviqWebhookSign(string $body, string $id, string $timestamp, string $secret): string
@@ -23,8 +27,8 @@ function kelviqWebhookFixture(): array
     priceSeededCatalog();
     config()->set('billing.default_gateway', 'kelviq');
     config()->set('billing.kelviq.mode', 'sandbox');
-    config()->set('billing.kelviq.api_key', 'kq_test_key');
-    config()->set('billing.kelviq.webhook_secret', 'kq_whsec_test_secret');
+    config()->set('billing.kelviq.api_key', 'kq_'.Str::random(24));
+    config()->set('billing.kelviq.webhook_secret', 'kq_whsec_'.Str::random(32));
 
     $tenant = Tenant::create([
         'name' => 'Kelviq Webhook Tenant',
@@ -232,4 +236,177 @@ it('mirrors invoice.created onto the local invoice', function () {
 
 it('rejects unsigned empty verify probes with 4xx', function () {
     $this->post(route('webhooks.kelviq'))->assertStatus(400);
+});
+
+it('rejects non-v1 kelviq signature schemes with 4xx', function () {
+    [, , , , , $accountId] = kelviqWebhookFixture();
+    Queue::fake();
+
+    $payload = [
+        'id' => '77777777-7777-7777-7777-777777777777',
+        'type' => 'invoice.paid',
+        'created_at' => now('UTC')->toIso8601String(),
+        'data' => ['object' => [
+            'id' => 'INV-SCHEME',
+            'amount_total_units' => 1000,
+            'currency' => 'USD',
+            'customer' => ['customer_id' => $accountId],
+            'subscription_id' => null,
+        ]],
+    ];
+
+    postKelviqWebhook($payload, signature: 'v0,'.hash('sha256', 'nope'))
+        ->assertStatus(400);
+
+    expect(TenantBillingWebhookEvent::query()->count())->toBe(0);
+});
+
+it('activates a provisional plan-change subscription on invoice.paid', function () {
+    [$tenant, $user, , $subscription, $invoice, $accountId] = kelviqWebhookFixture();
+
+    $subscription->forceFill(['provider_subscription_id' => 'sub-kelviq-current'])->save();
+    postKelviqWebhook([
+        'id' => '88888888-8888-8888-8888-888888888881',
+        'type' => 'invoice.paid',
+        'created_at' => now('UTC')->toIso8601String(),
+        'data' => ['object' => [
+            'id' => 'INV-FIRST-PAID',
+            'amount_total_units' => $invoice->amount_due_minor,
+            'currency' => $invoice->currency,
+            'customer' => ['customer_id' => $accountId],
+            'subscription_id' => 'sub-kelviq-current',
+        ]],
+    ])->assertOk();
+    (new ProcessBillingWebhookReconcile)->handle();
+    expect($subscription->fresh()->status)->toBe('active');
+
+    $upgradePlan = Plan::query()->where('code', 'growth')->firstOrFail();
+    $upgradePlan->forceFill([
+        'kelviq_plan_identifier_monthly' => 'growth-monthly',
+        'kelviq_plan_identifier_yearly' => 'growth-yearly',
+    ])->save();
+
+    Http::fake([
+        'https://sandboxapi.kelviq.com/api/v1/customers/*' => Http::response(['ok' => true], 201),
+        'https://sandboxapi.kelviq.com/api/v1/checkout/*' => Http::response([
+            'checkoutUrl' => 'https://www.kelviq.com/checkout/cs_upgrade/',
+            'checkoutSessionId' => 'cs_upgrade',
+        ], 200),
+    ]);
+
+    $change = app(SubscriptionManagementService::class)->changePlan(
+        $tenant->id,
+        (int) $subscription->id,
+        $user,
+        $upgradePlan,
+        'monthly',
+        [
+            'company_name' => 'WH Co',
+            'billing_email' => 'wh@example.test',
+            'country' => 'US',
+            'address_line1' => '1 Main',
+        ],
+    );
+
+    $provisional = $change['subscription'];
+    $upgradeInvoice = $change['invoice'];
+    $provisional->forceFill(['provider_subscription_id' => 'sub-kelviq-upgrade'])->save();
+
+    expect($provisional->status)->toBe('incomplete')
+        ->and($provisional->replaces_subscription_id)->toBe($subscription->id)
+        ->and($upgradeInvoice->amount_due_minor)->toBeGreaterThan(0);
+
+    postKelviqWebhook([
+        'id' => '88888888-8888-8888-8888-888888888888',
+        'type' => 'invoice.paid',
+        'created_at' => now('UTC')->toIso8601String(),
+        'data' => ['object' => [
+            'id' => 'INV-UPGRADE-PAID',
+            'amount_total_units' => $upgradeInvoice->amount_due_minor,
+            'currency' => $upgradeInvoice->currency,
+            'customer' => ['customer_id' => $accountId],
+            'subscription_id' => 'sub-kelviq-upgrade',
+        ]],
+    ])->assertOk();
+    (new ProcessBillingWebhookReconcile)->handle();
+
+    expect($upgradeInvoice->fresh()->status)->toBe('paid')
+        ->and($provisional->fresh()->status)->toBe('active')
+        ->and($subscription->fresh()->status)->toBe('canceled');
+});
+
+it('maps invoice.payment_failed through kelviq to past_due dunning state', function () {
+    [$tenant, , , $subscription, $invoice, $accountId] = kelviqWebhookFixture();
+
+    $subscription->forceFill([
+        'status' => 'active',
+        'provider_subscription_id' => 'sub-kelviq-dunning',
+    ])->save();
+    $invoice->forceFill(['status' => 'open'])->save();
+
+    $payload = [
+        'id' => '99999999-9999-9999-9999-999999999999',
+        'type' => 'invoice.payment_failed',
+        'created_at' => now('UTC')->toIso8601String(),
+        'data' => ['object' => [
+            'id' => 'INV-FAIL-1',
+            'failure_details' => ['code' => 'card_declined'],
+            'customer' => ['customer_id' => $accountId],
+            'subscription_id' => 'sub-kelviq-dunning',
+        ]],
+    ];
+
+    postKelviqWebhook($payload)->assertOk();
+    (new ProcessBillingWebhookReconcile)->handle();
+
+    expect($invoice->fresh()->status)->toBe('past_due')
+        ->and($subscription->fresh()->status)->toBe('past_due');
+});
+
+it('maps kelviq refund.created to a ledger refund after a paid invoice', function () {
+    [$tenant, , , $subscription, $invoice, $accountId] = kelviqWebhookFixture();
+
+    $subscription->forceFill(['provider_subscription_id' => 'sub-kelviq-refund'])->save();
+
+    $paidPayload = [
+        'id' => 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+        'type' => 'invoice.paid',
+        'created_at' => now('UTC')->toIso8601String(),
+        'data' => ['object' => [
+            'id' => 'INV-BEFORE-REFUND',
+            'amount_total_units' => $invoice->amount_due_minor,
+            'currency' => $invoice->currency,
+            'customer' => ['customer_id' => $accountId],
+            'subscription_id' => 'sub-kelviq-refund',
+        ]],
+    ];
+    postKelviqWebhook($paidPayload)->assertOk();
+    (new ProcessBillingWebhookReconcile)->handle();
+
+    $payment = TenantBillingPayment::query()
+        ->where('tenant_id', $tenant->id)
+        ->where('status', 'succeeded')
+        ->first();
+    expect($payment)->not->toBeNull();
+
+    $refundAmount = max(1, (int) floor($invoice->amount_due_minor / 2));
+    $refundPayload = [
+        'id' => 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+        'type' => 'refund.created',
+        'created_at' => now('UTC')->toIso8601String(),
+        'data' => ['object' => [
+            'id' => 'rf_kelviq_1',
+            'amount_units' => $refundAmount,
+            'currency' => $invoice->currency,
+            'customer' => ['customer_id' => $accountId],
+        ]],
+    ];
+
+    postKelviqWebhook($refundPayload)->assertOk();
+    (new ProcessBillingWebhookReconcile)->handle();
+
+    expect(TenantBillingAdjustment::query()
+        ->where('tenant_id', $tenant->id)
+        ->where('kind', 'refund')
+        ->count())->toBe(1);
 });
