@@ -293,8 +293,7 @@ export default function Dashboard({
                                             ['first_scan', 'First check'],
                                         ] as const
                                     ).map(([key, label]) => {
-                                        const done =
-                                            onboardingState.steps[key];
+                                        const done = onboardingState.steps[key];
 
                                         return (
                                             <li key={key}>
