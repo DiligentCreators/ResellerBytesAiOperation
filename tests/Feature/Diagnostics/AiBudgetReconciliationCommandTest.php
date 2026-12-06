@@ -10,6 +10,11 @@ use App\Services\Diagnostics\AiBudgetService;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
+use Tests\Support\AiBudgetTestHelpers;
+
+beforeEach(function () {
+    AiBudgetTestHelpers::ensurePriceCardsValid();
+});
 
 function createAmbiguousBudgetAttemptForCommandTest(): AiUsageAttempt
 {
