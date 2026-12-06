@@ -35,6 +35,18 @@ class DiagnosticRun extends Model
 {
     use HasUuids;
 
+    public const STATUS_RECEIVED = 'received';
+
+    public const STATUS_QUEUED = 'queued';
+
+    public const STATUS_ANALYZING = 'analyzing';
+
+    public const STATUS_ANALYZED = 'analyzed';
+
+    public const STATUS_ANALYSIS_FAILED = 'analysis_failed';
+
+    public const STATUS_ANALYSIS_SKIPPED = 'analysis_skipped';
+
     protected $fillable = [
         'integration_id',
         'tenant_id',

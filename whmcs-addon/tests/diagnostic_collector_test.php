@@ -234,11 +234,20 @@ namespace {
             ];
         }
 
+        /** @var array{disk_free_percent: float, disk_free_bytes: int, disk_total_bytes: int, disk_scope: string}|null */
+        public ?array $hostDiskOverride = null;
+
         public function hostDiskStats(string $root): ?array
         {
+            if (is_array($this->hostDiskOverride)) {
+                return $this->hostDiskOverride;
+            }
+
             return [
                 'disk_free_percent' => 42.0,
                 'disk_free_bytes' => 50000000000,
+                'disk_total_bytes' => 119047619047,
+                'disk_scope' => 'dedicated',
             ];
         }
 
@@ -288,6 +297,8 @@ namespace {
         assertCollectorCondition(isset($payload['whmcs']['modules']['registrars']), 'Modules block missing.');
         assertCollectorCondition(isset($payload['whmcs']['automation']['suspend_days']), 'Automation block missing.');
         assertCollectorCondition(isset($payload['host']['disk_free_percent']), 'Host disk block missing.');
+        assertCollectorCondition(($payload['host']['disk_total_bytes'] ?? null) === 119047619047, 'Host disk_total_bytes missing.');
+        assertCollectorCondition(($payload['host']['disk_scope'] ?? null) === 'dedicated', 'Host disk_scope missing.');
         assertCollectorCondition(isset($payload['host']['db_size_mb']), 'Host db sizes missing.');
 
         assertCollectorCondition(
@@ -719,6 +730,58 @@ namespace {
         assertCollectorCondition(
             DiagnosticCollector::parseIoncubeVersion('13.0.2') === '13.0.2',
             'Clean ionCube version was altered.',
+        );
+
+        $twoTib = CapsuleWhmcsDataSource::SHARED_VOLUME_MIN_TOTAL_BYTES;
+        assertCollectorCondition(
+            CapsuleWhmcsDataSource::resolveDiskScope($twoTib + 1) === 'shared_volume',
+            'Volumes above 2 TiB should be shared_volume.',
+        );
+        assertCollectorCondition(
+            CapsuleWhmcsDataSource::resolveDiskScope($twoTib) === 'dedicated',
+            'Exactly 2 TiB without path heuristics should be dedicated.',
+        );
+        assertCollectorCondition(
+            CapsuleWhmcsDataSource::resolveDiskScope(100 * 1024 * 1024 * 1024) === 'dedicated',
+            'Typical dedicated volume should be dedicated.',
+        );
+        assertCollectorCondition(
+            CapsuleWhmcsDataSource::resolveDiskScope(50 * 1024 * 1024 * 1024, '/customers/acme/public_html') === 'shared_volume',
+            '20i-style customer roots should be shared_volume.',
+        );
+        assertCollectorCondition(
+            CapsuleWhmcsDataSource::resolveDiskScope(50 * 1024 * 1024 * 1024, '/home/acme/public_html') === 'shared_volume',
+            'Shared /home/.../public_html roots should be shared_volume.',
+        );
+        assertCollectorCondition(
+            CapsuleWhmcsDataSource::resolveDiskScope(50 * 1024 * 1024 * 1024, '/home/acme') === 'dedicated',
+            'Bare /home/user without webdoc segment should stay dedicated.',
+        );
+        assertCollectorCondition(
+            CapsuleWhmcsDataSource::resolveDiskScope(0) === 'unknown',
+            'Zero total should be unknown.',
+        );
+
+        $sharedFake = new FakeWhmcsDataSource;
+        $sharedFake->hostDiskOverride = [
+            'disk_free_percent' => 2.82,
+            'disk_free_bytes' => 268000000000,
+            'disk_total_bytes' => 9500000000000,
+            'disk_scope' => 'shared_volume',
+        ];
+        $sharedPayload = (new DiagnosticCollector($sharedFake))->collect();
+        assertCollectorCondition(
+            ($sharedPayload['host']['disk_scope'] ?? null) === 'shared_volume',
+            'Shared volume disk_scope was not forwarded.',
+        );
+        assertCollectorCondition(
+            ($sharedPayload['host']['disk_total_bytes'] ?? null) === 9500000000000,
+            'Shared volume disk_total_bytes was not forwarded.',
+        );
+        $encodedShared = json_encode($sharedPayload, JSON_THROW_ON_ERROR);
+        assertCollectorCondition(
+            strpos($encodedShared, '/customers/') === false && strpos($encodedShared, 'public_html') === false,
+            'Disk paths leaked into the payload.',
         );
     } finally {
         $configurationFile = $root.DIRECTORY_SEPARATOR.'configuration.php';

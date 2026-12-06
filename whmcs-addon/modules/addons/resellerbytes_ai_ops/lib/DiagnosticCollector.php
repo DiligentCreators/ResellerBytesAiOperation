@@ -238,6 +238,15 @@ final class DiagnosticCollector
         if (is_array($disk)) {
             $host['disk_free_percent'] = $disk['disk_free_percent'] ?? null;
             $host['disk_free_bytes'] = $disk['disk_free_bytes'] ?? null;
+            $host['disk_total_bytes'] = $disk['disk_total_bytes'] ?? null;
+            $scope = $disk['disk_scope'] ?? null;
+            if (is_string($scope) && in_array($scope, ['shared_volume', 'dedicated', 'unknown'], true)) {
+                $host['disk_scope'] = $scope;
+            } elseif (is_numeric($host['disk_total_bytes'] ?? null)) {
+                $host['disk_scope'] = CapsuleWhmcsDataSource::resolveDiskScope((int) $host['disk_total_bytes']);
+            } else {
+                $host['disk_scope'] = 'unknown';
+            }
             $this->addCapability('host_disk');
         }
 

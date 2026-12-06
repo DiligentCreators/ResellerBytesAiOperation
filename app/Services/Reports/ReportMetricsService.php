@@ -10,6 +10,7 @@ use App\Models\WhmcsHealthSnapshot;
 use App\Models\WhmcsIntegration;
 use App\Services\Diagnostics\FixedIssueCounter;
 use App\Services\Health\TimeSavedCalculator;
+use App\Support\Database\JsonPathExpression;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\URL;
 
@@ -234,24 +235,36 @@ class ReportMetricsService
      */
     private function recoveredUsd(Tenant $tenant, CarbonInterface $start, CarbonInterface $end): array
     {
-        $runs = DiagnosticRun::query()
+        $candidates = DiagnosticRun::query()
             ->where('tenant_id', $tenant->id)
             ->whereBetween('received_at', [$start, $end])
             ->orderByDesc('received_at')
-            ->get(['id', 'integration_id', 'payload', 'received_at']);
+            ->get(['id', 'integration_id']);
 
-        $latestPerIntegration = [];
-        foreach ($runs as $run) {
-            if (isset($latestPerIntegration[$run->integration_id])) {
+        $latestIds = [];
+        foreach ($candidates as $run) {
+            if (isset($latestIds[$run->integration_id])) {
                 continue;
             }
-            $latestPerIntegration[$run->integration_id] = $run;
+            $latestIds[$run->integration_id] = $run->id;
         }
+
+        if ($latestIds === []) {
+            return ['amount' => null, 'display' => null];
+        }
+
+        $rows = DiagnosticRun::query()
+            ->whereIn('id', array_values($latestIds))
+            ->select([
+                'id',
+                JsonPathExpression::recoveredPaid7dTotal(),
+            ])
+            ->get();
 
         $total = 0.0;
         $hasData = false;
-        foreach ($latestPerIntegration as $run) {
-            $raw = data_get($run->payload, 'whmcs.billing.recovered_paid_7d_total');
+        foreach ($rows as $row) {
+            $raw = $row->getAttribute('recovered_paid_7d_total');
             if (! is_numeric($raw) && ! (is_string($raw) && is_numeric($raw))) {
                 continue;
             }

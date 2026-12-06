@@ -33,19 +33,10 @@ class CheckoutService
             throw new InvalidArgumentException('billing_period_invalid');
         }
 
-        if (! $plan->isCheckoutable()) {
-            throw new InvalidArgumentException(
-                $plan->hasPrices() ? 'billing_plan_not_checkoutable' : 'billing_plan_price_missing',
-            );
-        }
-
-        if (! $plan->intervalIsActive($billingPeriod)) {
-            throw new InvalidArgumentException('billing_interval_inactive');
-        }
-
         $this->validateBillingDetails($billingDetails);
 
         $gateway = app(PaymentGatewayManager::class)->driver();
+        $plan->assertReadyForPaidCheckout($billingPeriod, $gateway->driver());
 
         return app(TenantDatabaseContext::class)->run(
             $tenantId,

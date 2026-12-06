@@ -26,6 +26,13 @@ class PlatformSettings
      */
     private array $originalConfig = [];
 
+    /**
+     * Request-local memo of decoded platform settings rows.
+     *
+     * @var array<string, array{value: mixed, is_secret: bool}>|null
+     */
+    private ?array $requestRows = null;
+
     private ?bool $tableReady = null;
 
     public function __construct(
@@ -228,6 +235,7 @@ class PlatformSettings
     {
         Cache::forget(self::CACHE_KEY);
         $this->tableReady = null;
+        $this->requestRows = null;
     }
 
     private function secretIsSet(string $key, mixed $effective): bool
@@ -286,6 +294,10 @@ class PlatformSettings
      */
     private function cachedRows(): array
     {
+        if ($this->requestRows !== null) {
+            return $this->requestRows;
+        }
+
         /** @var array<string, array{value: mixed, is_secret: bool}> $rows */
         $rows = Cache::remember(self::CACHE_KEY, now()->addHour(), function (): array {
             $decoded = [];
@@ -305,7 +317,7 @@ class PlatformSettings
             return $decoded;
         });
 
-        return $rows;
+        return $this->requestRows = $rows;
     }
 
     private function tableReady(): bool

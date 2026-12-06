@@ -12,6 +12,7 @@ use App\Services\Alerts\CriticalFindingAlertGate;
 use App\Services\Diagnostics\AiBudgetService;
 use App\Services\Diagnostics\DeterministicFindingDetector;
 use App\Services\Diagnostics\FindingContinuityService;
+use App\Services\Diagnostics\UnchangedPayloadAnalysisGate;
 use App\Services\Diagnostics\WhmcsDiagnosticAnalyzer;
 use App\Services\Health\HealthSnapshotRecorder;
 use App\Services\Tenancy\TenantDatabaseContext;
@@ -65,7 +66,7 @@ class AnalyzeDiagnosticRun implements ShouldQueue
                 ->lockForUpdate()
                 ->first();
 
-            if (! $run || $run->status === 'analyzed') {
+            if (! $run || in_array($run->status, ['analyzed', UnchangedPayloadAnalysisGate::SKIP_STATUS], true)) {
                 return null;
             }
 
@@ -81,6 +82,17 @@ class AnalyzeDiagnosticRun implements ShouldQueue
                 }
             } elseif (! in_array($run->status, ['received', 'queued', 'analysis_failed'], true)) {
                 return null;
+            }
+
+            // First attempt only: skip billable AI when redacted payload matches the prior analyzed run.
+            if ((int) $run->analysis_attempts === 0) {
+                $unchangedGate = app(UnchangedPayloadAnalysisGate::class);
+                $previous = $unchangedGate->previousComparableRun($run);
+                if ($previous !== null && $unchangedGate->payloadsMatch($run, $previous)) {
+                    $unchangedGate->applySkipAndReuse($run, $previous);
+
+                    return null;
+                }
             }
 
             $run->forceFill([
@@ -149,7 +161,7 @@ class AnalyzeDiagnosticRun implements ShouldQueue
             }
 
             $this->authorizedRunQuery($run->id)
-                ->where('status', '!=', 'analyzed')
+                ->whereNotIn('status', ['analyzed', UnchangedPayloadAnalysisGate::SKIP_STATUS])
                 ->update([
                     'status' => 'analysis_failed',
                     'analysis_error_code' => $this->safeErrorCode($exception),
@@ -313,7 +325,7 @@ class AnalyzeDiagnosticRun implements ShouldQueue
     {
         app(TenantDatabaseContext::class)->run($this->tenantId, $this->ownerUserId, function () use ($exception): void {
             $this->authorizedRunQuery($this->diagnosticRunId)
-                ->where('status', '!=', 'analyzed')
+                ->whereNotIn('status', ['analyzed', UnchangedPayloadAnalysisGate::SKIP_STATUS])
                 ->update([
                     'status' => 'analysis_failed',
                     'analysis_error_code' => $this->safeErrorCode($exception),

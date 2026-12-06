@@ -4,13 +4,30 @@ use App\Support\WhmcsAddonVersion;
 
 return [
     'heartbeat_stale_minutes' => (int) env('MONITORING_HEARTBEAT_STALE_MINUTES', 30),
-    'auto_collect_interval_minutes' => (int) env('MONITORING_AUTO_COLLECT_INTERVAL_MINUTES', 60),
-    'max_snapshots_per_install_per_day' => (int) env('MONITORING_MAX_SNAPSHOTS_PER_INSTALL_PER_DAY', 48),
+    'auto_collect_interval_minutes' => (int) env('MONITORING_AUTO_COLLECT_INTERVAL_MINUTES', 5),
+    'max_snapshots_per_install_per_day' => (int) env('MONITORING_MAX_SNAPSHOTS_PER_INSTALL_PER_DAY', 288),
+    /*
+     * Reference month length used to derive a plan-paced auto-collect interval from
+     * diagnostics_per_period (ceil(month_minutes / quota)). Product plans: Starter 100
+     * → 432m, Growth 500 → 87m, Business 2000 → 22m, Enterprise 10000 → 5m.
+     */
+    'auto_collect_quota_month_minutes' => (int) env('MONITORING_AUTO_COLLECT_QUOTA_MONTH_MINUTES', 30 * 24 * 60),
     'addon_latest_version' => env('MONITORING_ADDON_LATEST_VERSION') ?: env('WHMCS_ADDON_VERSION') ?: WhmcsAddonVersion::packaged(),
     'cron_stale_minutes' => (int) env('MONITORING_CRON_STALE_MINUTES', 30),
     'daily_cron_missed_hours' => (int) env('MONITORING_DAILY_CRON_MISSED_HOURS', 36),
     'ticket_sla_hours' => (int) env('MONITORING_TICKET_SLA_HOURS', 24),
     'disk_free_warning_percent' => (float) env('MONITORING_DISK_FREE_WARNING_PERCENT', 15),
+    /*
+     * Absolute free bytes below which a low free-percent may still raise critical
+     * storage.disk_low on dedicated disks. Above this, percent alone is warning-only
+     * (or skipped for shared volumes). Default 20 GiB.
+     */
+    'disk_free_min_bytes_critical' => (int) env('MONITORING_DISK_FREE_MIN_BYTES_CRITICAL', 21474836480),
+    /*
+     * Volumes larger than this (when disk_scope is unknown/absent) are treated like
+     * shared multi-tenant host disks. Matches the addon 2 TiB heuristic.
+     */
+    'disk_shared_volume_min_total_bytes' => (int) env('MONITORING_DISK_SHARED_VOLUME_MIN_TOTAL_BYTES', 2199023255552),
     'db_size_warning_mb' => (float) env('MONITORING_DB_SIZE_WARNING_MB', 5120),
     'module_queue_stuck_minutes' => (int) env('MONITORING_MODULE_QUEUE_STUCK_MINUTES', 60),
     'gateway_failure_threshold_7d' => (int) env('MONITORING_GATEWAY_FAILURE_THRESHOLD_7D', 3),

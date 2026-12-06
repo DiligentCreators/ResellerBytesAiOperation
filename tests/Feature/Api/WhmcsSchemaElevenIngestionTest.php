@@ -178,3 +178,72 @@ test('stores a schema 1.1 fixture end to end and fires b4 deterministic rules', 
         ->and($keys)->toContain('security.cve_2026_67398')
         ->and($keys)->toContain('tickets.sla_breach');
 });
+
+test('accepts schema 1.1 host disk payloads without the new optional fields', function () {
+    $integration = createSchemaElevenIntegration();
+    $signed = makeSignedSchemaSnapshot($integration, [
+        'addon_version' => '1.2.4',
+        'payload' => [
+            'host' => [
+                'disk_free_percent' => 42.0,
+                'disk_free_bytes' => 50_000_000_000,
+                'db_size_mb' => 512.0,
+                'db_top_tables' => [
+                    ['name' => 'tblactivitylog', 'size_mb' => 100.5],
+                ],
+            ],
+        ],
+    ]);
+
+    $this->call('POST', '/api/v1/whmcs/diagnostic-snapshots', [], [], [], $signed['headers'], $signed['body'])
+        ->assertAccepted();
+
+    $host = DiagnosticRun::query()->sole()->payload['host'] ?? [];
+    expect($host)->toHaveKeys(['disk_free_percent', 'disk_free_bytes'])
+        ->and($host)->not->toHaveKey('disk_total_bytes')
+        ->and($host)->not->toHaveKey('disk_scope');
+});
+
+test('accepts schema 1.1 host disk payloads with disk_total_bytes and disk_scope', function () {
+    $integration = createSchemaElevenIntegration();
+    $signed = makeSignedSchemaSnapshot($integration, [
+        'addon_version' => '1.2.5',
+        'payload' => [
+            'host' => [
+                'disk_free_percent' => 2.82,
+                'disk_free_bytes' => 268_000_000_000,
+                'disk_total_bytes' => 9_500_000_000_000,
+                'disk_scope' => 'shared_volume',
+                'db_size_mb' => 512.0,
+                'db_top_tables' => [
+                    ['name' => 'tblactivitylog', 'size_mb' => 100.5],
+                ],
+            ],
+        ],
+    ]);
+
+    $this->call('POST', '/api/v1/whmcs/diagnostic-snapshots', [], [], [], $signed['headers'], $signed['body'])
+        ->assertAccepted();
+
+    $host = DiagnosticRun::query()->sole()->payload['host'] ?? [];
+    expect($host['disk_total_bytes'])->toBe(9_500_000_000_000)
+        ->and($host['disk_scope'])->toBe('shared_volume');
+});
+
+test('rejects invalid host.disk_scope values with 422', function () {
+    $integration = createSchemaElevenIntegration();
+    $signed = makeSignedSchemaSnapshot($integration, [
+        'addon_version' => '1.2.5',
+        'payload' => [
+            'host' => [
+                'disk_free_percent' => 10.0,
+                'disk_free_bytes' => 1_000_000_000,
+                'disk_total_bytes' => 10_000_000_000,
+                'disk_scope' => 'quota',
+            ],
+        ],
+    ]);
+
+    $this->call('POST', '/api/v1/whmcs/diagnostic-snapshots', [], [], [], $signed['headers'], $signed['body'])
+        ->assertUnprocessable();
+});

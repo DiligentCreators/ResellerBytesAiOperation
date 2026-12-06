@@ -28,6 +28,12 @@ return [
         'live_base_url' => env('KELVIQ_LIVE_BASE_URL', 'https://api.kelviq.com/api/v1'),
         'timeout' => (int) env('KELVIQ_TIMEOUT', 15),
         'connect_timeout' => (int) env('KELVIQ_CONNECT_TIMEOUT', 5),
+        /*
+        | When false (default), Kelviq checkout never receives trialPeriod — even for
+        | card-required trial checkouts. Enable only after confirming Kelviq accepts
+        | integer-day trialPeriod and that plan-level Kelviq trials stay disabled.
+        */
+        'send_trial_period' => filter_var(env('KELVIQ_SEND_TRIAL_PERIOD', false), FILTER_VALIDATE_BOOLEAN),
     ],
 
     'seller' => array_filter([

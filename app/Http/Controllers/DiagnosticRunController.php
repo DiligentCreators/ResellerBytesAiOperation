@@ -10,6 +10,7 @@ use App\Services\Tenancy\TenantEntitlementService;
 use App\Services\Tenancy\TenantRecordQuery;
 use App\Services\Tenancy\TenantRoleAuthorization;
 use App\Support\AssertsTenantDiagnosticsAccess;
+use App\Support\Database\JsonPathExpression;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +27,15 @@ class DiagnosticRunController extends Controller
         AssertsTenantDiagnosticsAccess::forIndex(Auth::user());
 
         $runs = app(TenantRecordQuery::class)->runs(Auth::user())
+            ->select([
+                'diagnostic_runs.id',
+                'diagnostic_runs.integration_id',
+                'diagnostic_runs.tenant_id',
+                'diagnostic_runs.snapshot_uuid',
+                'diagnostic_runs.status',
+                'diagnostic_runs.received_at',
+                JsonPathExpression::whmcsVersion(),
+            ])
             ->with('integration:id,name')
             ->withCount('findings')
             ->latest('received_at')
@@ -34,7 +44,9 @@ class DiagnosticRunController extends Controller
                 'id' => $run->id,
                 'snapshot_uuid' => $run->snapshot_uuid,
                 'status' => $run->status,
-                'whmcs_version' => data_get($run->payload, 'system.whmcs_version', 'Unknown'),
+                'whmcs_version' => is_string($run->getAttribute('whmcs_version')) && $run->getAttribute('whmcs_version') !== ''
+                    ? (string) $run->getAttribute('whmcs_version')
+                    : 'Unknown',
                 'received_at' => $run->received_at?->toIso8601String(),
                 'findings_count' => $run->findings_count,
                 'integration_name' => $run->integration->name,
@@ -79,7 +91,7 @@ class DiagnosticRunController extends Controller
                 return false;
             }
 
-            if (! in_array($run->status, ['received', 'analysis_failed'], true)) {
+            if (! in_array($run->status, ['received', 'analysis_failed', 'analysis_skipped'], true)) {
                 return false;
             }
 

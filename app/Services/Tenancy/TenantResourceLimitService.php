@@ -4,6 +4,7 @@ namespace App\Services\Tenancy;
 
 use App\Models\TenantSubscription;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -50,11 +51,7 @@ class TenantResourceLimitService
     {
         return $this->withinLockedSubscription($tenantId, function (TenantSubscription $subscription) use ($tenantId): TenantSubscription {
             $limit = $this->limit($subscription, 'diagnostics_per_period');
-            $used = DB::table('diagnostic_runs')
-                ->where('tenant_id', $tenantId)
-                ->where('received_at', '>=', $subscription->current_period_starts_at)
-                ->where('received_at', '<', $subscription->current_period_ends_at)
-                ->count();
+            $used = $this->diagnosticsUsedInPeriod($tenantId, $subscription);
 
             if ($used >= $limit) {
                 throw new AuthorizationException('The tenant diagnostic allowance for this billing period has been exhausted.');
@@ -62,6 +59,32 @@ class TenantResourceLimitService
 
             return $subscription;
         });
+    }
+
+    /**
+     * Read-only capacity probe for auto-collect due checks. Ingest still enforces
+     * with a locked subscription via {@see requireDiagnosticCapacity()}.
+     */
+    public function hasDiagnosticCapacity(string $tenantId): bool
+    {
+        try {
+            $subscription = app(TenantEntitlementService::class)->activeSubscription($tenantId);
+            $limit = $this->limit($subscription, 'diagnostics_per_period');
+            $used = $this->diagnosticsUsedInPeriod($tenantId, $subscription);
+
+            return $used < $limit;
+        } catch (AuthorizationException|ModelNotFoundException) {
+            return false;
+        }
+    }
+
+    private function diagnosticsUsedInPeriod(string $tenantId, TenantSubscription $subscription): int
+    {
+        return (int) DB::table('diagnostic_runs')
+            ->where('tenant_id', $tenantId)
+            ->where('received_at', '>=', $subscription->current_period_starts_at)
+            ->where('received_at', '<', $subscription->current_period_ends_at)
+            ->count();
     }
 
     private function withinLockedSubscription(string $tenantId, callable $callback): TenantSubscription

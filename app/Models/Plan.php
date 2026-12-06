@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\NormalizedEntitlements;
 use Database\Factories\PlanFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -59,7 +60,7 @@ class Plan extends Model
     protected function casts(): array
     {
         return [
-            'entitlements' => 'array',
+            'entitlements' => NormalizedEntitlements::class,
             'features' => 'array',
             'price_monthly_minor' => 'integer',
             'price_yearly_minor' => 'integer',
@@ -108,6 +109,31 @@ class Plan extends Model
     public function isCheckoutable(): bool
     {
         return $this->is_active && ! $this->is_contact_sales && $this->hasPrices();
+    }
+
+    /**
+     * Fail-closed gate before starting paid checkout or plan-change checkout.
+     * Throws InvalidArgumentException with a stable billing_* code.
+     */
+    public function assertReadyForPaidCheckout(string $period, string $gateway): void
+    {
+        if (! $this->isCheckoutable()) {
+            throw new \InvalidArgumentException(
+                $this->hasPrices() ? 'billing_plan_not_checkoutable' : 'billing_plan_price_missing',
+            );
+        }
+
+        if (! $this->intervalIsActive($period)) {
+            throw new \InvalidArgumentException('billing_interval_inactive');
+        }
+
+        if ($this->prices_confirmed_at === null || static::catalogHasUnconfirmedPrices()) {
+            throw new \InvalidArgumentException('billing_plan_prices_unconfirmed');
+        }
+
+        if ($gateway === 'kelviq' && $this->kelviqPlanIdentifierForPeriod($period) === null) {
+            throw new \InvalidArgumentException('billing_kelviq_plan_identifier_missing');
+        }
     }
 
     public function kelviqPlanIdentifierForPeriod(string $period): ?string

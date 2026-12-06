@@ -301,6 +301,13 @@ Schedule::command('diagnostics:recover-queued')
     ->everyFiveMinutes()
     ->withoutOverlapping();
 
+// Dry-run reporting only. Destructive prune stays opt-in via
+// DIAGNOSTICS_RETENTION_CLEANUP_ENABLED + --execute (not scheduled).
+Schedule::command('diagnostics:retention:report')
+    ->dailyAt('03:15')
+    ->timezone('UTC')
+    ->withoutOverlapping();
+
 Schedule::command('operations:metrics')
     ->hourly()
     ->withoutOverlapping();

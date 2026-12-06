@@ -32,20 +32,34 @@ final class CriticalFindingAlertGate
             return true;
         }
 
-        $priorActive = DiagnosticFinding::query()
+        $prior = DiagnosticFinding::query()
             ->where('fingerprint', $finding->fingerprint)
             ->whereKeyNot($finding->id)
-            ->active()
             ->whereHas('diagnosticRun', function (Builder $query) use ($integrationId): void {
                 $query->where('integration_id', $integrationId);
             })
             ->latest('created_at')
             ->first();
 
-        if ($priorActive === null) {
+        if ($prior === null) {
             return true;
         }
 
-        return $priorActive->severity !== 'critical';
+        // Continuing critical issue rolled forward onto a newer finding row after supersede.
+        if ($prior->severity === 'critical' && $prior->merged_into_finding_id === $finding->id) {
+            return false;
+        }
+
+        // Still-open prior critical copy (gate called before supersede, or race).
+        if ($prior->isActive() && $prior->severity === 'critical') {
+            return false;
+        }
+
+        // Truly closed critical that reappears should alert again.
+        if ($prior->severity === 'critical' && ! $prior->isActive() && $prior->merged_into_finding_id === null) {
+            return true;
+        }
+
+        return $prior->severity !== 'critical';
     }
 }
