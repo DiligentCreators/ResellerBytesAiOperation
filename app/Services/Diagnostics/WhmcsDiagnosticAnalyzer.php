@@ -50,15 +50,8 @@ class WhmcsDiagnosticAnalyzer
             throw new RuntimeException('provider_not_configured');
         }
 
-        $payload = app(AiSnapshotPayloadTrimmer::class)->trim(
-            is_array($run->payload) ? $run->payload : [],
-        );
-        $userContent = json_encode([
-            'whmcs_version' => $run->payload['system']['whmcs_version'] ?? 'unknown',
-            'snapshot' => $payload,
-        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
-        $requestBytes = strlen($this->systemInstructions()) + strlen($userContent)
-            + strlen(json_encode($this->outputSchema(), JSON_THROW_ON_ERROR));
+        $request = $this->buildAnalysisRequest($run);
+        $requestBytes = $this->estimateRequestBytesFromParts($request['system'], $request['user'], $request['schema']);
         if ($requestBytes > (int) config('ai_budget.max_input_bytes', 65_536)) {
             throw new RuntimeException('budget_input_limit_exceeded');
         }
@@ -81,11 +74,11 @@ class WhmcsDiagnosticAnalyzer
                 'input' => [
                     [
                         'role' => 'system',
-                        'content' => $this->systemInstructions(),
+                        'content' => $request['system'],
                     ],
                     [
                         'role' => 'user',
-                        'content' => $userContent,
+                        'content' => $request['user'],
                     ],
                 ],
                 'text' => [
@@ -93,7 +86,7 @@ class WhmcsDiagnosticAnalyzer
                         'type' => 'json_schema',
                         'name' => 'whmcs_diagnostic_analysis',
                         'strict' => true,
-                        'schema' => $this->outputSchema(),
+                        'schema' => $request['schema'],
                     ],
                 ],
             ]);
@@ -158,7 +151,7 @@ class WhmcsDiagnosticAnalyzer
             throw new RuntimeException('provider_output_invalid_shape');
         }
 
-        $validated = $this->validateOutput($decoded, $payload);
+        $validated = $this->validateOutput($decoded, $request['trimmed_payload']);
 
         return [
             ...$validated,
@@ -169,6 +162,51 @@ class WhmcsDiagnosticAnalyzer
                 'total_tokens' => max(0, (int) data_get($body, 'usage.total_tokens', 0)),
             ],
         ];
+    }
+
+    /**
+     * Hard upper bound on request UTF-8 tokens (tokens cannot exceed bytes).
+     * Matches the exact system + user + schema bytes sent by analyze().
+     */
+    public function estimateRequestBytes(DiagnosticRun $run): int
+    {
+        $request = $this->buildAnalysisRequest($run);
+
+        return $this->estimateRequestBytesFromParts($request['system'], $request['user'], $request['schema']);
+    }
+
+    /**
+     * @return array{
+     *     system: string,
+     *     user: string,
+     *     schema: array<string, mixed>,
+     *     trimmed_payload: array<string, mixed>
+     * }
+     */
+    private function buildAnalysisRequest(DiagnosticRun $run): array
+    {
+        $trimmedPayload = app(AiSnapshotPayloadTrimmer::class)->trim(
+            is_array($run->payload) ? $run->payload : [],
+        );
+        $userContent = json_encode([
+            'whmcs_version' => $run->payload['system']['whmcs_version'] ?? 'unknown',
+            'snapshot' => $trimmedPayload,
+        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+
+        return [
+            'system' => $this->systemInstructions(),
+            'user' => $userContent,
+            'schema' => $this->outputSchema(),
+            'trimmed_payload' => $trimmedPayload,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $schema
+     */
+    private function estimateRequestBytesFromParts(string $system, string $user, array $schema): int
+    {
+        return strlen($system) + strlen($user) + strlen(json_encode($schema, JSON_THROW_ON_ERROR));
     }
 
     private function systemInstructions(): string

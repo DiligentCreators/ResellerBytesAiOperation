@@ -5,16 +5,21 @@ use App\Models\AiTenantBudgetPeriod;
 use App\Models\AiUsageAttempt;
 use App\Models\AuditEvent;
 use App\Models\DiagnosticRun;
+use App\Models\Plan;
 use App\Models\Tenant;
+use App\Models\TenantSubscription;
 use App\Models\User;
 use App\Models\WhmcsIntegration;
 use App\Services\Audit\AuditEventWriter;
 use App\Services\Diagnostics\AiBudgetService;
+use App\Services\Diagnostics\WhmcsDiagnosticAnalyzer;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
+use Tests\Support\AiBudgetTestHelpers;
 
 function makeBudgetDiagnosticRun(int $attempts = 1, ?Tenant $tenant = null): DiagnosticRun
 {
@@ -44,13 +49,13 @@ function makeBudgetDiagnosticRun(int $attempts = 1, ?Tenant $tenant = null): Dia
 
 beforeEach(function () {
     Carbon::setTestNow(Carbon::parse('2026-11-12T12:00:00Z'));
-    config()->set('ai_budget.daily_limit_micro_usd', 5_000_000);
-    config()->set('ai_budget.monthly_limit_micro_usd', 50_000_000);
+    config()->set('ai_budget.daily_limit_micro_usd', 100_000_000);
+    config()->set('ai_budget.monthly_limit_micro_usd', 1_000_000_000);
+    config()->set('ai_budget.tenant_daily_limit_micro_usd', 5_000_000);
+    config()->set('ai_budget.tenant_monthly_limit_micro_usd', 50_000_000);
     config()->set('ai_budget.max_input_bytes', 65_536);
     config()->set('ai_budget.max_output_tokens', 3_000);
-    $priceCards = config('ai_budget.price_cards');
-    $priceCards['gpt-5.6-sol']['valid_until'] = '2099-12-31T23:59:59Z';
-    config()->set('ai_budget.price_cards', $priceCards);
+    AiBudgetTestHelpers::ensurePriceCardsValid();
 });
 
 afterEach(function () {
@@ -63,7 +68,7 @@ it('reserves both UTC budgets and settles provider usage idempotently', function
     $attempt = $service->reserve($run, 'gpt-5.6-sol', '2026-11-12.1');
 
     expect($attempt->status)->toBe('reserved')
-        ->and($attempt->reserved_micro_usd)->toBe(322_144);
+        ->and($attempt->reserved_micro_usd)->toBe(104_495);
 
     $service->markSubmitted($attempt);
     $service->settle($attempt, [
@@ -81,10 +86,10 @@ it('reserves both UTC budgets and settles provider usage idempotently', function
     ], 'resp_budget_test_1');
 
     expect($attempt->fresh()->status)->toBe('settled')
-        ->and($attempt->fresh()->settled_micro_usd)->toBe(14_000)
+        ->and($attempt->fresh()->settled_micro_usd)->toBe(20_000)
         ->and(AiBudgetPeriod::query()->where('period_type', 'daily')->sole()->reserved_micro_usd)->toBe(0)
-        ->and(AiBudgetPeriod::query()->where('period_type', 'daily')->sole()->committed_micro_usd)->toBe(14_000)
-        ->and(AiBudgetPeriod::query()->where('period_type', 'monthly')->sole()->committed_micro_usd)->toBe(14_000);
+        ->and(AiBudgetPeriod::query()->where('period_type', 'daily')->sole()->committed_micro_usd)->toBe(20_000)
+        ->and(AiBudgetPeriod::query()->where('period_type', 'monthly')->sole()->committed_micro_usd)->toBe(20_000);
 });
 
 it('blocks a reservation when either UTC budget has insufficient capacity', function () {
@@ -95,7 +100,9 @@ it('blocks a reservation when either UTC budget has insufficient capacity', func
         ->toThrow(RuntimeException::class, 'budget_exhausted');
 
     expect(AiUsageAttempt::query()->count())->toBe(0)
-        ->and(AiBudgetPeriod::query()->count())->toBe(0);
+        ->and(AiBudgetPeriod::query()->where('period_type', 'daily')->sole()->limit_micro_usd)->toBe(100_000)
+        ->and(AiBudgetPeriod::query()->where('period_type', 'daily')->sole()->reserved_micro_usd)->toBe(0)
+        ->and(AiBudgetPeriod::query()->where('period_type', 'daily')->sole()->committed_micro_usd)->toBe(0);
 });
 
 it('releases a reservation only when the provider request was not submitted', function () {
@@ -143,7 +150,7 @@ it('keeps an ambiguous submitted reservation and blocks a second billable attemp
     $run->forceFill(['analysis_attempts' => 2])->save();
 
     expect($attempt->fresh()->status)->toBe('ambiguous')
-        ->and(AiBudgetPeriod::query()->where('period_type', 'daily')->sole()->reserved_micro_usd)->toBe(322_144)
+        ->and(AiBudgetPeriod::query()->where('period_type', 'daily')->sole()->reserved_micro_usd)->toBe(104_495)
         ->and(fn () => $service->reserve($run->fresh(), 'gpt-5.6-sol', '2026-11-12.1'))
         ->toThrow(RuntimeException::class, 'budget_attempt_unresolved');
 });
@@ -231,9 +238,9 @@ it('records actual provider cost when usage exceeds the reserved ceiling', funct
         'total_tokens' => 68_537,
     ], 'resp_budget_overrun_1');
 
-    expect($attempt->fresh()->settled_micro_usd)->toBe(322_164)
+    expect($attempt->fresh()->settled_micro_usd)->toBe(417_710)
         ->and($attempt->fresh()->failure_code)->toBe('reservation_overrun')
-        ->and(AiBudgetPeriod::query()->where('period_type', 'daily')->sole()->committed_micro_usd)->toBe(322_164);
+        ->and(AiBudgetPeriod::query()->where('period_type', 'daily')->sole()->committed_micro_usd)->toBe(417_710);
 });
 
 it('rejects malformed provider token counts and keeps the submitted reservation held', function (array $usage) {
@@ -281,9 +288,7 @@ it('settles an old attempt using its stored price rates after the price card exp
     $attempt = $service->reserve($run, 'gpt-5.6-sol', '2026-11-12.1');
 
     $service->markSubmitted($attempt);
-    $priceCards = config('ai_budget.price_cards');
-    $priceCards['gpt-5.6-sol']['valid_until'] = '2026-11-11T23:59:59Z';
-    config()->set('ai_budget.price_cards', $priceCards);
+    AiBudgetTestHelpers::expirePriceCard();
 
     $service->settle($attempt, [
         'input_tokens' => 1_000,
@@ -293,13 +298,11 @@ it('settles an old attempt using its stored price rates after the price card exp
     ], 'resp_budget_expired_card_1');
 
     expect($attempt->fresh()->status)->toBe('settled')
-        ->and($attempt->fresh()->settled_micro_usd)->toBe(14_000);
+        ->and($attempt->fresh()->settled_micro_usd)->toBe(20_000);
 });
 
 it('refuses to reserve against an expired model price card', function () {
-    $priceCards = config('ai_budget.price_cards');
-    $priceCards['gpt-5.6-sol']['valid_until'] = '2026-11-11T23:59:59Z';
-    config()->set('ai_budget.price_cards', $priceCards);
+    AiBudgetTestHelpers::expirePriceCard();
     $run = makeBudgetDiagnosticRun();
 
     expect(fn () => app(AiBudgetService::class)->reserve($run, 'gpt-5.6-sol', '2026-11-12.1'))
@@ -307,8 +310,8 @@ it('refuses to reserve against an expired model price card', function () {
 });
 
 it('enforces tenant daily and monthly budgets while retaining the platform-wide caps', function () {
-    config()->set('ai_budget.tenant_daily_limit_micro_usd', 400_000);
-    config()->set('ai_budget.tenant_monthly_limit_micro_usd', 500_000);
+    config()->set('ai_budget.tenant_daily_limit_micro_usd', 500_000);
+    config()->set('ai_budget.tenant_monthly_limit_micro_usd', 600_000);
     $tenantA = Tenant::create(['name' => 'Budget Tenant A', 'slug' => 'budget-tenant-a', 'status' => Tenant::STATUS_ACTIVE]);
     $tenantB = Tenant::create(['name' => 'Budget Tenant B', 'slug' => 'budget-tenant-b', 'status' => Tenant::STATUS_ACTIVE]);
     $runA = makeBudgetDiagnosticRun(1, $tenantA);
@@ -320,16 +323,16 @@ it('enforces tenant daily and monthly budgets while retaining the platform-wide 
 
     expect($attemptA->tenant_id)->toBe($tenantA->id)
         ->and($attemptB->tenant_id)->toBe($tenantB->id)
-        ->and(AiTenantBudgetPeriod::query()->where('tenant_id', $tenantA->id)->where('period_type', 'daily')->sole()->reserved_micro_usd)->toBe(322_144)
-        ->and(AiTenantBudgetPeriod::query()->where('tenant_id', $tenantB->id)->where('period_type', 'daily')->sole()->reserved_micro_usd)->toBe(322_144)
-        ->and(AiBudgetPeriod::query()->where('period_type', 'daily')->sole()->reserved_micro_usd)->toBe(644_288);
+        ->and(AiTenantBudgetPeriod::query()->where('tenant_id', $tenantA->id)->where('period_type', 'daily')->sole()->reserved_micro_usd)->toBe(104_495)
+        ->and(AiTenantBudgetPeriod::query()->where('tenant_id', $tenantB->id)->where('period_type', 'daily')->sole()->reserved_micro_usd)->toBe(104_495)
+        ->and(AiBudgetPeriod::query()->where('period_type', 'daily')->sole()->reserved_micro_usd)->toBe(208_990);
 
     $service->markSubmitted($attemptA);
     $service->settle($attemptA, ['input_tokens' => 1_000, 'cached_input_tokens' => 0, 'output_tokens' => 500], 'resp_tenant_budget_a');
 
     expect(AiTenantBudgetPeriod::query()->where('tenant_id', $tenantA->id)->where('period_type', 'daily')->sole()->reserved_micro_usd)->toBe(0)
-        ->and(AiTenantBudgetPeriod::query()->where('tenant_id', $tenantA->id)->where('period_type', 'daily')->sole()->committed_micro_usd)->toBe(14_000)
-        ->and(AiTenantBudgetPeriod::query()->where('tenant_id', $tenantB->id)->where('period_type', 'daily')->sole()->reserved_micro_usd)->toBe(322_144);
+        ->and(AiTenantBudgetPeriod::query()->where('tenant_id', $tenantA->id)->where('period_type', 'daily')->sole()->committed_micro_usd)->toBe(20_000)
+        ->and(AiTenantBudgetPeriod::query()->where('tenant_id', $tenantB->id)->where('period_type', 'daily')->sole()->reserved_micro_usd)->toBe(104_495);
 });
 
 it('rejects a tenant budget overrun without consuming platform or tenant capacity', function () {
@@ -342,8 +345,11 @@ it('rejects a tenant budget overrun without consuming platform or tenant capacit
         ->toThrow(RuntimeException::class, 'budget_tenant_exhausted');
 
     expect(AiUsageAttempt::query()->count())->toBe(0)
-        ->and(AiBudgetPeriod::query()->count())->toBe(0)
-        ->and(AiTenantBudgetPeriod::query()->count())->toBe(0);
+        ->and(AiBudgetPeriod::query()->sum('reserved_micro_usd'))->toBe(0)
+        ->and(AiBudgetPeriod::query()->sum('committed_micro_usd'))->toBe(0)
+        ->and(AiTenantBudgetPeriod::query()->where('tenant_id', $tenant->id)->where('period_type', 'daily')->sole()->limit_micro_usd)->toBe(100_000)
+        ->and(AiTenantBudgetPeriod::query()->sum('reserved_micro_usd'))->toBe(0)
+        ->and(AiTenantBudgetPeriod::query()->sum('committed_micro_usd'))->toBe(0);
 });
 
 it('does not reserve budget for a suspended tenant', function () {
@@ -398,7 +404,366 @@ it('prevents integration tenant remapping after diagnostic history is captured',
     $service->markSubmitted($attempt);
     $service->settle($attempt, ['input_tokens' => 1_000, 'cached_input_tokens' => 0, 'output_tokens' => 500], 'resp_captured_tenant');
 
-    expect(AiTenantBudgetPeriod::query()->where('tenant_id', $tenantA->id)->where('period_type', 'daily')->sole()->committed_micro_usd)->toBe(14_000)
+    expect(AiTenantBudgetPeriod::query()->where('tenant_id', $tenantA->id)->where('period_type', 'daily')->sole()->committed_micro_usd)->toBe(20_000)
         ->and(AiTenantBudgetPeriod::query()->where('tenant_id', $tenantB->id)->count())->toBe(0)
         ->and($attempt->fresh()->tenant_id)->toBe($tenantA->id);
+});
+
+function attachActiveBudgetPlan(Tenant $tenant, string $planCode): Plan
+{
+    $plan = Plan::factory()->create([
+        'code' => $planCode,
+        'name' => ucfirst($planCode),
+    ]);
+
+    TenantSubscription::query()->create([
+        'tenant_id' => $tenant->id,
+        'plan_id' => $plan->id,
+        'plan_code' => $plan->code,
+        'billing_mode' => 'automated',
+        'status' => 'active',
+        'currency' => 'USD',
+        'unit_amount_minor' => $plan->price_monthly_minor ?? 1000,
+        'charge_period' => 'monthly',
+        'entitlements' => $plan->entitlements ?? [],
+        'cancel_at_period_end' => false,
+        'current_period_starts_at' => CarbonImmutable::now('UTC')->subDay(),
+        'current_period_ends_at' => CarbonImmutable::now('UTC')->addMonth(),
+    ]);
+
+    return $plan;
+}
+
+it('uses each plan monthly AI spend cap for the tenant monthly limit and blocks an over-cap reservation', function (string $planCode, int $monthlyCap) {
+    config()->set('ai_budget.tenant_daily_limit_micro_usd', 50_000_000);
+    config()->set('ai_budget.daily_limit_micro_usd', 50_000_000);
+    config()->set('ai_budget.monthly_limit_micro_usd', 500_000_000);
+    config()->set('ai_budget.tenant_monthly_limit_micro_usd', 50_000_000);
+
+    $tenant = Tenant::create([
+        'name' => "Plan Cap {$planCode}",
+        'slug' => "plan-cap-{$planCode}",
+        'status' => Tenant::STATUS_ACTIVE,
+    ]);
+    attachActiveBudgetPlan($tenant, $planCode);
+    $service = app(AiBudgetService::class);
+
+    $attempt = $service->reserve(makeBudgetDiagnosticRun(1, $tenant), 'gpt-5.6-sol', '2026-11-12.1');
+
+    expect($attempt->reserved_micro_usd)->toBe(104_495)
+        ->and(AiTenantBudgetPeriod::query()->where('tenant_id', $tenant->id)->where('period_type', 'monthly')->sole()->limit_micro_usd)
+        ->toBe($monthlyCap);
+
+    $service->releaseBeforeSubmit($attempt, 'plan_cap_setup_release');
+
+    AiTenantBudgetPeriod::query()
+        ->where('tenant_id', $tenant->id)
+        ->where('period_type', 'monthly')
+        ->update([
+            'committed_micro_usd' => $monthlyCap - 1_000,
+            'reserved_micro_usd' => 0,
+        ]);
+
+    expect(fn () => $service->reserve(makeBudgetDiagnosticRun(1, $tenant), 'gpt-5.6-sol', '2026-11-12.1'))
+        ->toThrow(RuntimeException::class, 'budget_tenant_exhausted');
+})->with([
+    'starter' => ['starter', 5_000_000],
+    'growth' => ['growth', 25_000_000],
+    'business' => ['business', 100_000_000],
+    'enterprise' => ['enterprise', 500_000_000],
+]);
+
+it('falls back to the default tenant monthly limit when the tenant has no active plan', function () {
+    config()->set('ai_budget.tenant_daily_limit_micro_usd', 50_000_000);
+    config()->set('ai_budget.tenant_monthly_limit_micro_usd', 1_000_000);
+    config()->set('ai_budget.daily_limit_micro_usd', 50_000_000);
+    config()->set('ai_budget.monthly_limit_micro_usd', 50_000_000);
+
+    $tenant = Tenant::create([
+        'name' => 'No Plan Budget Tenant',
+        'slug' => 'no-plan-budget-tenant',
+        'status' => Tenant::STATUS_ACTIVE,
+    ]);
+    $service = app(AiBudgetService::class);
+
+    $attempt = $service->reserve(makeBudgetDiagnosticRun(1, $tenant), 'gpt-5.6-sol', '2026-11-12.1');
+
+    expect(AiTenantBudgetPeriod::query()->where('tenant_id', $tenant->id)->where('period_type', 'monthly')->sole()->limit_micro_usd)
+        ->toBe(1_000_000);
+
+    $service->releaseBeforeSubmit($attempt, 'default_cap_setup_release');
+
+    AiTenantBudgetPeriod::query()
+        ->where('tenant_id', $tenant->id)
+        ->where('period_type', 'monthly')
+        ->update([
+            'committed_micro_usd' => 999_000,
+            'reserved_micro_usd' => 0,
+        ]);
+
+    expect(fn () => $service->reserve(makeBudgetDiagnosticRun(1, $tenant), 'gpt-5.6-sol', '2026-11-12.1'))
+        ->toThrow(RuntimeException::class, 'budget_tenant_exhausted');
+});
+
+it('raises the tenant monthly limit when the plan upgrades mid-month without a configuration error', function () {
+    config()->set('ai_budget.tenant_daily_limit_micro_usd', 50_000_000);
+    config()->set('ai_budget.daily_limit_micro_usd', 50_000_000);
+    config()->set('ai_budget.monthly_limit_micro_usd', 500_000_000);
+    config()->set('ai_budget.tenant_monthly_limit_micro_usd', 50_000_000);
+
+    $tenant = Tenant::create([
+        'name' => 'Mid Month Upgrade Tenant',
+        'slug' => 'mid-month-upgrade-tenant',
+        'status' => Tenant::STATUS_ACTIVE,
+    ]);
+    $starter = attachActiveBudgetPlan($tenant, 'starter');
+    $growth = Plan::factory()->create([
+        'code' => 'growth',
+        'name' => 'Growth',
+    ]);
+    $service = app(AiBudgetService::class);
+
+    $first = $service->reserve(makeBudgetDiagnosticRun(1, $tenant), 'gpt-5.6-sol', '2026-11-12.1');
+
+    expect(AiTenantBudgetPeriod::query()->where('tenant_id', $tenant->id)->where('period_type', 'monthly')->sole()->limit_micro_usd)
+        ->toBe(5_000_000);
+
+    $service->releaseBeforeSubmit($first, 'upgrade_setup_release');
+
+    $current = TenantSubscription::query()
+        ->where('tenant_id', $tenant->id)
+        ->where('plan_id', $starter->id)
+        ->where('status', 'active')
+        ->sole();
+    $current->forceFill([
+        'status' => 'canceled',
+        'canceled_at' => CarbonImmutable::now('UTC'),
+    ])->save();
+
+    TenantSubscription::query()->create([
+        'tenant_id' => $tenant->id,
+        'plan_id' => $growth->id,
+        'plan_code' => $growth->code,
+        'billing_mode' => 'automated',
+        'status' => 'active',
+        'currency' => 'USD',
+        'unit_amount_minor' => $growth->price_monthly_minor ?? 1000,
+        'charge_period' => 'monthly',
+        'entitlements' => $growth->entitlements ?? [],
+        'cancel_at_period_end' => false,
+        'replaces_subscription_id' => $current->id,
+        'current_period_starts_at' => CarbonImmutable::now('UTC')->subDay(),
+        'current_period_ends_at' => CarbonImmutable::now('UTC')->addMonth(),
+    ]);
+
+    $second = $service->reserve(makeBudgetDiagnosticRun(1, $tenant), 'gpt-5.6-sol', '2026-11-12.1');
+
+    expect($second->status)->toBe('reserved')
+        ->and(AiTenantBudgetPeriod::query()->where('tenant_id', $tenant->id)->where('period_type', 'monthly')->sole()->limit_micro_usd)
+        ->toBe(25_000_000)
+        ->and(AiTenantBudgetPeriod::query()->where('tenant_id', $tenant->id)->where('period_type', 'monthly')->sole()->reserved_micro_usd)
+        ->toBe(104_495);
+});
+
+it('ships platform AI budget defaults of one hundred million daily and one billion monthly micro-USD', function () {
+    $source = file_get_contents(config_path('ai_budget.php'));
+
+    expect($source)
+        ->toMatch("/env\\('AI_DAILY_BUDGET_MICRO_USD',\\s*100_000_000\\)/")
+        ->toMatch("/env\\('AI_MONTHLY_BUDGET_MICRO_USD',\\s*1_000_000_000\\)/")
+        ->toMatch("/env\\('AI_TENANT_MONTHLY_BUDGET_MICRO_USD',\\s*\\\$tenantMonthlyFallbackMicroUsd\\)/");
+});
+
+it('uses each plan daily AI spend cap as monthly divided by ten and blocks an over-cap reservation', function (string $planCode, int $monthlyCap) {
+    $dailyCap = intdiv($monthlyCap, 10);
+
+    $tenant = Tenant::create([
+        'name' => "Plan Daily Cap {$planCode}",
+        'slug' => "plan-daily-cap-{$planCode}",
+        'status' => Tenant::STATUS_ACTIVE,
+    ]);
+    attachActiveBudgetPlan($tenant, $planCode);
+    $service = app(AiBudgetService::class);
+
+    $attempt = $service->reserve(makeBudgetDiagnosticRun(1, $tenant), 'gpt-5.6-sol', '2026-11-12.1');
+
+    expect(AiTenantBudgetPeriod::query()->where('tenant_id', $tenant->id)->where('period_type', 'daily')->sole()->limit_micro_usd)
+        ->toBe($dailyCap)
+        ->and($attempt->reserved_micro_usd)->toBe(104_495);
+
+    $service->releaseBeforeSubmit($attempt, 'plan_daily_cap_setup_release');
+
+    AiTenantBudgetPeriod::query()
+        ->where('tenant_id', $tenant->id)
+        ->where('period_type', 'daily')
+        ->update([
+            'committed_micro_usd' => $dailyCap - 1_000,
+            'reserved_micro_usd' => 0,
+        ]);
+
+    expect(fn () => $service->reserve(makeBudgetDiagnosticRun(1, $tenant), 'gpt-5.6-sol', '2026-11-12.1'))
+        ->toThrow(RuntimeException::class, 'budget_tenant_exhausted');
+})->with([
+    'starter' => ['starter', 5_000_000],
+    'growth' => ['growth', 25_000_000],
+    'business' => ['business', 100_000_000],
+    'enterprise' => ['enterprise', 500_000_000],
+]);
+
+it('falls back to five million micro-USD daily when the tenant has no plan', function () {
+    config()->set('ai_budget.tenant_monthly_limit_micro_usd', 50_000_000);
+    config()->set('ai_budget.tenant_daily_limit_micro_usd', 5_000_000);
+
+    $tenant = Tenant::create([
+        'name' => 'No Plan Daily Cap Tenant',
+        'slug' => 'no-plan-daily-cap-tenant',
+        'status' => Tenant::STATUS_ACTIVE,
+    ]);
+    $service = app(AiBudgetService::class);
+
+    $attempt = $service->reserve(makeBudgetDiagnosticRun(1, $tenant), 'gpt-5.6-sol', '2026-11-12.1');
+
+    expect(AiTenantBudgetPeriod::query()->where('tenant_id', $tenant->id)->where('period_type', 'daily')->sole()->limit_micro_usd)
+        ->toBe(5_000_000);
+
+    $service->releaseBeforeSubmit($attempt, 'fallback_daily_setup_release');
+
+    AiTenantBudgetPeriod::query()
+        ->where('tenant_id', $tenant->id)
+        ->where('period_type', 'daily')
+        ->update([
+            'committed_micro_usd' => 4_999_000,
+            'reserved_micro_usd' => 0,
+        ]);
+
+    expect(fn () => $service->reserve(makeBudgetDiagnosticRun(1, $tenant), 'gpt-5.6-sol', '2026-11-12.1'))
+        ->toThrow(RuntimeException::class, 'budget_tenant_exhausted');
+});
+
+it('updates platform daily and monthly limits mid-period while preserving spend and blocking when already over a lowered cap', function (string $periodType) {
+    config()->set('ai_budget.daily_limit_micro_usd', 5_000_000);
+    config()->set('ai_budget.monthly_limit_micro_usd', 50_000_000);
+
+    $service = app(AiBudgetService::class);
+    $attempt = $service->reserve(makeBudgetDiagnosticRun(), 'gpt-5.6-sol', '2026-11-12.1');
+    $service->markSubmitted($attempt);
+    $service->settle($attempt, [
+        'input_tokens' => 1_000,
+        'cached_input_tokens' => 0,
+        'output_tokens' => 500,
+        'total_tokens' => 1_500,
+    ], 'resp_platform_limit_change');
+
+    $committed = 20_000;
+    $loweredLimit = 10_000;
+    $configKey = $periodType === 'daily'
+        ? 'ai_budget.daily_limit_micro_usd'
+        : 'ai_budget.monthly_limit_micro_usd';
+    config()->set($configKey, $loweredLimit);
+
+    expect(fn () => $service->reserve(makeBudgetDiagnosticRun(), 'gpt-5.6-sol', '2026-11-12.1'))
+        ->toThrow(RuntimeException::class, 'budget_exhausted');
+
+    $period = AiBudgetPeriod::query()->where('period_type', $periodType)->sole();
+
+    expect($period->limit_micro_usd)->toBe($loweredLimit)
+        ->and($period->committed_micro_usd)->toBe($committed)
+        ->and($period->reserved_micro_usd)->toBe(0);
+})->with([
+    'daily' => ['daily'],
+    'monthly' => ['monthly'],
+]);
+
+it('updates tenant daily and monthly limits mid-period while preserving spend and blocking when already over a lowered cap', function (string $periodType) {
+    config()->set('ai_budget.tenant_daily_limit_micro_usd', 5_000_000);
+    config()->set('ai_budget.tenant_monthly_limit_micro_usd', 50_000_000);
+
+    $tenant = Tenant::create([
+        'name' => "Tenant Limit Change {$periodType}",
+        'slug' => "tenant-limit-change-{$periodType}",
+        'status' => Tenant::STATUS_ACTIVE,
+    ]);
+    $service = app(AiBudgetService::class);
+    $attempt = $service->reserve(makeBudgetDiagnosticRun(1, $tenant), 'gpt-5.6-sol', '2026-11-12.1');
+    $service->markSubmitted($attempt);
+    $service->settle($attempt, [
+        'input_tokens' => 1_000,
+        'cached_input_tokens' => 0,
+        'output_tokens' => 500,
+        'total_tokens' => 1_500,
+    ], 'resp_tenant_limit_change');
+
+    $committed = 20_000;
+    $loweredLimit = 10_000;
+    $configKey = $periodType === 'daily'
+        ? 'ai_budget.tenant_daily_limit_micro_usd'
+        : 'ai_budget.tenant_monthly_limit_micro_usd';
+    config()->set($configKey, $loweredLimit);
+
+    expect(fn () => $service->reserve(makeBudgetDiagnosticRun(1, $tenant), 'gpt-5.6-sol', '2026-11-12.1'))
+        ->toThrow(RuntimeException::class, 'budget_tenant_exhausted');
+
+    $period = AiTenantBudgetPeriod::query()
+        ->where('tenant_id', $tenant->id)
+        ->where('period_type', $periodType)
+        ->sole();
+
+    expect($period->limit_micro_usd)->toBe($loweredLimit)
+        ->and($period->committed_micro_usd)->toBe($committed)
+        ->and($period->reserved_micro_usd)->toBe(0);
+})->with([
+    'daily' => ['daily'],
+    'monthly' => ['monthly'],
+]);
+
+it('reserves against the actual request byte size instead of the hard max input bound', function () {
+    $service = app(AiBudgetService::class);
+    $analyzer = app(WhmcsDiagnosticAnalyzer::class);
+
+    $smallRun = makeBudgetDiagnosticRun();
+    $smallBytes = $analyzer->estimateRequestBytes($smallRun);
+    $smallAttempt = $service->reserve($smallRun, 'gpt-5.6-sol', '2026-11-12.1');
+
+    expect($smallBytes)->toBeLessThan(65_536)
+        ->and($smallAttempt->reserved_micro_usd)->toBe(104_495)
+        ->and($smallAttempt->reserved_micro_usd)->toBeLessThan(417_680);
+
+    $service->releaseBeforeSubmit($smallAttempt, 'actual_size_small_release');
+
+    $boundRun = makeBudgetDiagnosticRun();
+    $payload = $boundRun->payload;
+    $payload['system']['pad'] = '';
+    $boundRun->forceFill(['payload' => $payload])->save();
+    $withEmptyPad = $analyzer->estimateRequestBytes($boundRun->fresh());
+    $payload['system']['pad'] = str_repeat('x', 65_536 - $withEmptyPad);
+    $boundRun->forceFill(['payload' => $payload])->save();
+
+    expect($analyzer->estimateRequestBytes($boundRun->fresh()))->toBe(65_536);
+
+    $boundAttempt = $service->reserve($boundRun->fresh(), 'gpt-5.6-sol', '2026-11-12.1');
+
+    expect($boundAttempt->reserved_micro_usd)->toBe(417_680);
+
+    $service->markSubmitted($boundAttempt);
+    $service->settle($boundAttempt, [
+        'input_tokens' => 65_536,
+        'cached_input_tokens' => 0,
+        'output_tokens' => 3_000,
+        'total_tokens' => 68_536,
+    ], 'resp_actual_size_bound');
+
+    expect($boundAttempt->fresh()->settled_micro_usd)->toBe(417_680)
+        ->and($boundAttempt->fresh()->failure_code)->toBeNull()
+        ->and($boundAttempt->fresh()->settled_micro_usd)->toBeLessThanOrEqual($boundAttempt->reserved_micro_usd);
+
+    $oversizeRun = makeBudgetDiagnosticRun();
+    $oversizePayload = $oversizeRun->payload;
+    $oversizePayload['system']['pad'] = '';
+    $oversizeRun->forceFill(['payload' => $oversizePayload])->save();
+    $oversizeBase = $analyzer->estimateRequestBytes($oversizeRun->fresh());
+    $oversizePayload['system']['pad'] = str_repeat('x', 65_536 - $oversizeBase + 1);
+    $oversizeRun->forceFill(['payload' => $oversizePayload])->save();
+
+    expect(fn () => $service->reserve($oversizeRun->fresh(), 'gpt-5.6-sol', '2026-11-12.1'))
+        ->toThrow(RuntimeException::class, 'budget_input_limit_exceeded');
 });
