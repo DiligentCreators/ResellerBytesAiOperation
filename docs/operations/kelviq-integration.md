@@ -114,14 +114,14 @@ Never use real cards in sandbox.
 
 Enter these in **Platform → Billing settings** (or env fallback — never commit values):
 
-| Setting | Notes |
-| ------- | ----- |
-| `gateway` | Must be `kelviq` |
-| `kelviq_mode` | `live` for production charges (`sandbox` for rehearsal) |
-| Mode-specific API key | `kelviq_live_api_key` or `kelviq_sandbox_api_key` (env: `KELVIQ_API_KEY`) |
-| Mode-specific webhook secret | `kelviq_live_webhook_secret` or `kelviq_sandbox_webhook_secret` (env: `KELVIQ_WEBHOOK_SECRET`) |
-| Per-plan `kelviq_plan_identifier_monthly` / `kelviq_plan_identifier_yearly` | Platform → Billing → Plans |
-| Confirm catalog prices | Saving a plan sets `prices_confirmed_at`; checkout refuses while any public plan is unconfirmed |
+| Setting                                                                     | Notes                                                                                           |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `gateway`                                                                   | Must be `kelviq`                                                                                |
+| `kelviq_mode`                                                               | `live` for production charges (`sandbox` for rehearsal)                                         |
+| Mode-specific API key                                                       | `kelviq_live_api_key` or `kelviq_sandbox_api_key` (env: `KELVIQ_API_KEY`)                       |
+| Mode-specific webhook secret                                                | `kelviq_live_webhook_secret` or `kelviq_sandbox_webhook_secret` (env: `KELVIQ_WEBHOOK_SECRET`)  |
+| Per-plan `kelviq_plan_identifier_monthly` / `kelviq_plan_identifier_yearly` | Platform → Billing → Plans                                                                      |
+| Confirm catalog prices                                                      | Saving a plan sets `prices_confirmed_at`; checkout refuses while any public plan is unconfirmed |
 
 Optional: `KELVIQ_SEND_TRIAL_PERIOD=true` only if Kelviq should receive integer-day `trialPeriod` on **card-required** trial checkouts (default **off**). Paid checkout never sends `trialPeriod`.
 

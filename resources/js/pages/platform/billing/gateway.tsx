@@ -68,13 +68,7 @@ function BoolPill({ value, label }: { value: boolean; label: string }) {
     );
 }
 
-function CheckRow({
-    ok,
-    label,
-}: {
-    ok: boolean;
-    label: string;
-}) {
+function CheckRow({ ok, label }: { ok: boolean; label: string }) {
     return (
         <li className="flex items-start gap-2 text-sm">
             <span
@@ -161,7 +155,9 @@ export default function PlatformBillingGatewayPage({
                             label="Catalog prices confirmed (no public placeholders)"
                         />
                         <CheckRow
-                            ok={readiness.plans.every((plan) => plan.identifiers_ready)}
+                            ok={readiness.plans.every(
+                                (plan) => plan.identifiers_ready,
+                            )}
                             label="Kelviq plan identifiers set for every active interval"
                         />
                         <CheckRow
@@ -172,7 +168,9 @@ export default function PlatformBillingGatewayPage({
                     <p className="text-sm text-muted-foreground">
                         TrialPeriod send flag:{' '}
                         <span className="font-semibold text-foreground">
-                            {readiness.send_trial_period ? 'ON' : 'OFF (default)'}
+                            {readiness.send_trial_period
+                                ? 'ON'
+                                : 'OFF (default)'}
                         </span>
                         . Card-required trials only include{' '}
                         <code className="rounded bg-[#F7F9FB] px-1 py-0.5 font-mono text-xs">
@@ -187,7 +185,9 @@ export default function PlatformBillingGatewayPage({
                                 <thead className="bg-[#F7F9FB] text-xs font-semibold text-muted-foreground">
                                     <tr>
                                         <th className="px-3 py-2">Plan</th>
-                                        <th className="px-3 py-2">Monthly id</th>
+                                        <th className="px-3 py-2">
+                                            Monthly id
+                                        </th>
                                         <th className="px-3 py-2">Yearly id</th>
                                         <th className="px-3 py-2">Prices</th>
                                     </tr>
