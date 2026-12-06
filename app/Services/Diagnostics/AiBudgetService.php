@@ -8,6 +8,9 @@ use App\Models\AiUsageAttempt;
 use App\Models\DiagnosticRun;
 use App\Models\Tenant;
 use App\Services\Audit\AuditEventWriter;
+use App\Services\Tenancy\TenantEntitlementService;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -15,10 +18,12 @@ use RuntimeException;
 
 class AiBudgetService
 {
+    public function __construct(private TenantEntitlementService $entitlements) {}
+
     public function reserve(DiagnosticRun $run, string $model, string $promptVersion): AiUsageAttempt
     {
         $card = $this->priceCard($model);
-        $inputBytes = strlen(json_encode($run->payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+        $requestBytes = app(WhmcsDiagnosticAnalyzer::class)->estimateRequestBytes($run);
         $maxInputBytes = (int) config('ai_budget.max_input_bytes', 65_536);
         $maxOutputTokens = (int) config('ai_budget.max_output_tokens', 3_000);
         $dailyLimit = (int) config('ai_budget.daily_limit_micro_usd');
@@ -28,17 +33,20 @@ class AiBudgetService
             throw new RuntimeException('budget_configuration_invalid');
         }
 
-        if ($inputBytes > $maxInputBytes) {
+        if ($requestBytes > $maxInputBytes) {
             throw new RuntimeException('budget_input_limit_exceeded');
         }
 
-        // UTF-8 token count cannot exceed its byte count; this is a conservative hard upper bound.
-        $maxInputTokens = $maxInputBytes;
+        // UTF-8 token count cannot exceed its byte count; reserve against the actual request size.
+        $maxInputTokens = min($maxInputBytes, $requestBytes);
         $reservationNumerator = ($maxInputTokens * $card['input_tenths_micro_usd_per_token'])
             + ($maxOutputTokens * $card['output_tenths_micro_usd_per_token']);
         $reservation = intdiv($reservationNumerator + 9, 10);
 
-        return DB::transaction(function () use ($run, $model, $promptVersion, $card, $reservation): AiUsageAttempt {
+        // Adopt limit changes in a committing transaction even when the reservation
+        // itself is rejected for exhaustion, so lowered caps stick mid-period.
+        $failureCode = null;
+        $attempt = DB::transaction(function () use ($run, $model, $promptVersion, $card, $reservation, &$failureCode): ?AiUsageAttempt {
             $lockedRun = DiagnosticRun::query()->whereKey($run->id)->with('integration')->lockForUpdate()->firstOrFail();
             $tenantId = $lockedRun->integration->tenant_id;
             if ($tenantId !== null && ! Tenant::query()->whereKey($tenantId)->where('status', Tenant::STATUS_ACTIVE)->exists()) {
@@ -81,17 +89,26 @@ class AiBudgetService
                     ->firstOrFail();
 
                 if ($budgetPeriod->limit_micro_usd !== $period['limit']) {
-                    throw new RuntimeException('budget_limit_configuration_changed');
-                }
-
-                if (($budgetPeriod->committed_micro_usd + $budgetPeriod->reserved_micro_usd + $reservation) > $budgetPeriod->limit_micro_usd) {
-                    throw new RuntimeException('budget_exhausted');
+                    $budgetPeriod->forceFill(['limit_micro_usd' => $period['limit']])->save();
                 }
 
                 $lockedPeriods[] = $budgetPeriod;
             }
 
-            $this->reserveTenantPeriods($tenantId, $periods, $reservation);
+            foreach ($lockedPeriods as $budgetPeriod) {
+                if (($budgetPeriod->committed_micro_usd + $budgetPeriod->reserved_micro_usd + $reservation) > $budgetPeriod->limit_micro_usd) {
+                    $failureCode = 'budget_exhausted';
+
+                    return null;
+                }
+            }
+
+            $tenantFailure = $this->reserveTenantPeriods($tenantId, $periods, $reservation);
+            if ($tenantFailure !== null) {
+                $failureCode = $tenantFailure;
+
+                return null;
+            }
 
             foreach ($lockedPeriods as $budgetPeriod) {
                 $budgetPeriod->increment('reserved_micro_usd', $reservation);
@@ -114,6 +131,12 @@ class AiBudgetService
                 'reserved_micro_usd' => $reservation,
             ]);
         }, 3);
+
+        if ($failureCode !== null) {
+            throw new RuntimeException($failureCode);
+        }
+
+        return $attempt;
     }
 
     public function markSubmitted(AiUsageAttempt $attempt): void
@@ -331,17 +354,16 @@ class AiBudgetService
      * transaction as the platform-wide cap. Platform limits remain global.
      *
      * @param  array<int, array{type: string, start: string, limit: int}>  $periods
+     * @return string|null Exhaustion error code when the reservation cannot proceed
      */
-    private function reserveTenantPeriods(?string $tenantId, array $periods, int $reservation): void
+    private function reserveTenantPeriods(?string $tenantId, array $periods, int $reservation): ?string
     {
         if ($tenantId === null) {
-            return;
+            return null;
         }
 
-        $limits = [
-            'daily' => (int) config('ai_budget.tenant_daily_limit_micro_usd', config('ai_budget.daily_limit_micro_usd')),
-            'monthly' => (int) config('ai_budget.tenant_monthly_limit_micro_usd', config('ai_budget.monthly_limit_micro_usd')),
-        ];
+        $limits = $this->tenantPeriodLimits($tenantId);
+        $lockedPeriods = [];
 
         foreach ($periods as $period) {
             $limit = $limits[$period['type']] ?? 0;
@@ -368,15 +390,82 @@ class AiBudgetService
                 ->firstOrFail();
 
             if ($budgetPeriod->limit_micro_usd !== $limit) {
-                throw new RuntimeException('budget_tenant_limit_configuration_changed');
+                // Mid-period config/plan changes adopt the new cap; committed/reserved spend is kept.
+                $budgetPeriod->forceFill(['limit_micro_usd' => $limit])->save();
             }
 
+            $lockedPeriods[] = $budgetPeriod;
+        }
+
+        foreach ($lockedPeriods as $budgetPeriod) {
             if ($budgetPeriod->committed_micro_usd + $budgetPeriod->reserved_micro_usd + $reservation > $budgetPeriod->limit_micro_usd) {
-                throw new RuntimeException('budget_tenant_exhausted');
+                return 'budget_tenant_exhausted';
             }
+        }
 
+        foreach ($lockedPeriods as $budgetPeriod) {
             $budgetPeriod->increment('reserved_micro_usd', $reservation);
         }
+
+        return null;
+    }
+
+    /**
+     * Resolve the tenant's daily and monthly AI spend caps from the active plan,
+     * falling back to configured tenant defaults when no plan applies.
+     *
+     * @return array{daily: int, monthly: int}
+     */
+    private function tenantPeriodLimits(string $tenantId): array
+    {
+        $fallbackMonthly = (int) config('ai_budget.tenant_monthly_limit_micro_usd', 50_000_000);
+        if ($fallbackMonthly < 1) {
+            $fallbackMonthly = 50_000_000;
+        }
+
+        $planMonthly = $this->planMonthlyLimitMicroUsd($tenantId);
+        if ($planMonthly !== null) {
+            return [
+                'daily' => intdiv($planMonthly, 10),
+                'monthly' => $planMonthly,
+            ];
+        }
+
+        $configuredDaily = config('ai_budget.tenant_daily_limit_micro_usd');
+        $daily = is_numeric($configuredDaily) && (int) $configuredDaily >= 1
+            ? (int) $configuredDaily
+            : intdiv($fallbackMonthly, 10);
+
+        return [
+            'daily' => $daily,
+            'monthly' => $fallbackMonthly,
+        ];
+    }
+
+    /**
+     * Resolve a known plan monthly cap, or null when the tenant has no applicable plan.
+     */
+    private function planMonthlyLimitMicroUsd(string $tenantId): ?int
+    {
+        try {
+            $subscription = $this->entitlements->activeSubscription($tenantId);
+        } catch (AuthorizationException|ModelNotFoundException) {
+            return null;
+        }
+
+        $planLimits = config('ai_budget.plan_monthly_limit_micro_usd', []);
+        if (! is_array($planLimits)) {
+            return null;
+        }
+
+        $planCode = $subscription->plan_code;
+        if (! is_string($planCode) || ! array_key_exists($planCode, $planLimits) || ! is_numeric($planLimits[$planCode])) {
+            return null;
+        }
+
+        $limit = (int) $planLimits[$planCode];
+
+        return $limit >= 1 ? $limit : null;
     }
 
     /**

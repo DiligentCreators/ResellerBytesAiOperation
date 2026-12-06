@@ -7,6 +7,7 @@ use App\Models\AiUsageAttempt;
 use App\Models\DiagnosticRun;
 use App\Models\WhmcsIntegration;
 use App\Services\Diagnostics\AiBudgetService;
+use App\Services\Diagnostics\WhmcsDiagnosticAnalyzer;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -255,11 +256,15 @@ if ($mode === '--worker') {
 }
 
 $workerCount = 8;
-$expectedReservation = intdiv((65_536 * 40) + (3_000 * 200) + 9, 10);
+$sampleRequestBytes = app(WhmcsDiagnosticAnalyzer::class)->estimateRequestBytes(new DiagnosticRun([
+    'payload' => ['system' => ['whmcs_version' => '8.13.7']],
+]));
+$expectedReservation = intdiv(($sampleRequestBytes * 50) + (3_000 * 300) + 9, 10);
 $limitingBudget = ($expectedReservation * 3) + 1_000;
 
 if ((int) config('ai_budget.max_input_bytes') !== 65_536
-    || (int) config('ai_budget.max_output_tokens') !== 3_000) {
+    || (int) config('ai_budget.max_output_tokens') !== 3_000
+    || $expectedReservation < 1) {
     throw new RuntimeException('concurrency_test_reservation_configuration_invalid');
 }
 
