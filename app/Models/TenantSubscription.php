@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\NormalizedEntitlements;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -50,7 +51,7 @@ class TenantSubscription extends Model
     protected function casts(): array
     {
         return [
-            'entitlements' => 'array',
+            'entitlements' => NormalizedEntitlements::class,
             'unit_amount_minor' => 'integer',
             'cancel_at_period_end' => 'boolean',
             'current_period_starts_at' => 'immutable_datetime',

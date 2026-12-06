@@ -17,6 +17,17 @@ return [
     'daily_cron_missed_hours' => (int) env('MONITORING_DAILY_CRON_MISSED_HOURS', 36),
     'ticket_sla_hours' => (int) env('MONITORING_TICKET_SLA_HOURS', 24),
     'disk_free_warning_percent' => (float) env('MONITORING_DISK_FREE_WARNING_PERCENT', 15),
+    /*
+     * Absolute free bytes below which a low free-percent may still raise critical
+     * storage.disk_low on dedicated disks. Above this, percent alone is warning-only
+     * (or skipped for shared volumes). Default 20 GiB.
+     */
+    'disk_free_min_bytes_critical' => (int) env('MONITORING_DISK_FREE_MIN_BYTES_CRITICAL', 21474836480),
+    /*
+     * Volumes larger than this (when disk_scope is unknown/absent) are treated like
+     * shared multi-tenant host disks. Matches the addon 2 TiB heuristic.
+     */
+    'disk_shared_volume_min_total_bytes' => (int) env('MONITORING_DISK_SHARED_VOLUME_MIN_TOTAL_BYTES', 2199023255552),
     'db_size_warning_mb' => (float) env('MONITORING_DB_SIZE_WARNING_MB', 5120),
     'module_queue_stuck_minutes' => (int) env('MONITORING_MODULE_QUEUE_STUCK_MINUTES', 60),
     'gateway_failure_threshold_7d' => (int) env('MONITORING_GATEWAY_FAILURE_THRESHOLD_7D', 3),

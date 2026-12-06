@@ -13,6 +13,29 @@ type GatewayStatus = {
     failed_webhook_count: number;
 };
 
+type ReadinessPlan = {
+    code: string;
+    name: string;
+    monthly_active: boolean;
+    yearly_active: boolean;
+    kelviq_plan_identifier_monthly_set: boolean;
+    kelviq_plan_identifier_yearly_set: boolean;
+    prices_confirmed: boolean;
+    identifiers_ready: boolean;
+};
+
+type Readiness = {
+    ready: boolean;
+    gateway_is_kelviq: boolean;
+    environment_is_live: boolean;
+    api_key_configured: boolean;
+    webhook_secret_configured: boolean;
+    prices_confirmed: boolean;
+    send_trial_period: boolean;
+    plans: ReadinessPlan[];
+    missing: string[];
+};
+
 type WebhookRow = {
     id: number;
     event_type: string;
@@ -25,6 +48,7 @@ type WebhookRow = {
 
 type Props = {
     gateway: GatewayStatus;
+    readiness: Readiness;
     recentWebhooks: WebhookRow[];
     canManageSettings?: boolean;
 };
@@ -44,8 +68,25 @@ function BoolPill({ value, label }: { value: boolean; label: string }) {
     );
 }
 
+function CheckRow({ ok, label }: { ok: boolean; label: string }) {
+    return (
+        <li className="flex items-start gap-2 text-sm">
+            <span
+                className={`mt-0.5 font-semibold ${ok ? 'text-[#059669]' : 'text-[#DC2626]'}`}
+                aria-hidden
+            >
+                {ok ? '✓' : '✗'}
+            </span>
+            <span className={ok ? 'text-foreground' : 'text-[#DC2626]'}>
+                {label}
+            </span>
+        </li>
+    );
+}
+
 export default function PlatformBillingGatewayPage({
     gateway,
+    readiness,
     recentWebhooks,
     canManageSettings = false,
 }: Props) {
@@ -77,6 +118,131 @@ export default function PlatformBillingGatewayPage({
                         </Link>
                     ) : null}
                 </div>
+
+                <section className="space-y-3 rounded-lg border border-border bg-white p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h2 className="text-base font-semibold">
+                            Go-live readiness
+                        </h2>
+                        <p
+                            className={`text-sm font-semibold ${readiness.ready ? 'text-[#059669]' : 'text-[#DC2626]'}`}
+                        >
+                            {readiness.ready ? 'Ready' : 'Not ready'}
+                        </p>
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                        Checklist uses set / not set only. Run{' '}
+                        <code className="rounded bg-[#F7F9FB] px-1 py-0.5 font-mono text-xs">
+                            php artisan billing:kelviq:check
+                        </code>{' '}
+                        for the same report plus a harmless API probe.
+                    </p>
+                    <ul className="space-y-2">
+                        <CheckRow
+                            ok={readiness.gateway_is_kelviq}
+                            label={`Active gateway is kelviq (current: ${gateway.driver})`}
+                        />
+                        <CheckRow
+                            ok={readiness.api_key_configured}
+                            label={`API key for ${gateway.kelviq_mode} mode`}
+                        />
+                        <CheckRow
+                            ok={readiness.webhook_secret_configured}
+                            label={`Webhook secret for ${gateway.kelviq_mode} mode`}
+                        />
+                        <CheckRow
+                            ok={readiness.prices_confirmed}
+                            label="Catalog prices confirmed (no public placeholders)"
+                        />
+                        <CheckRow
+                            ok={readiness.plans.every(
+                                (plan) => plan.identifiers_ready,
+                            )}
+                            label="Kelviq plan identifiers set for every active interval"
+                        />
+                        <CheckRow
+                            ok={true}
+                            label={`Environment: ${gateway.kelviq_mode}${readiness.environment_is_live ? ' (live)' : ' (sandbox)'}`}
+                        />
+                    </ul>
+                    <p className="text-sm text-muted-foreground">
+                        TrialPeriod send flag:{' '}
+                        <span className="font-semibold text-foreground">
+                            {readiness.send_trial_period
+                                ? 'ON'
+                                : 'OFF (default)'}
+                        </span>
+                        . Card-required trials only include{' '}
+                        <code className="rounded bg-[#F7F9FB] px-1 py-0.5 font-mono text-xs">
+                            trialPeriod
+                        </code>{' '}
+                        when this is ON.
+                    </p>
+
+                    {readiness.plans.length > 0 ? (
+                        <div className="overflow-x-auto rounded-lg border border-border">
+                            <table className="min-w-full text-left text-sm">
+                                <thead className="bg-[#F7F9FB] text-xs font-semibold text-muted-foreground">
+                                    <tr>
+                                        <th className="px-3 py-2">Plan</th>
+                                        <th className="px-3 py-2">
+                                            Monthly id
+                                        </th>
+                                        <th className="px-3 py-2">Yearly id</th>
+                                        <th className="px-3 py-2">Prices</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {readiness.plans.map((plan) => (
+                                        <tr
+                                            key={plan.code}
+                                            className="border-t border-border"
+                                        >
+                                            <td className="px-3 py-2">
+                                                {plan.name}{' '}
+                                                <span className="text-muted-foreground">
+                                                    ({plan.code})
+                                                </span>
+                                            </td>
+                                            <td className="px-3 py-2">
+                                                {!plan.monthly_active
+                                                    ? 'n/a'
+                                                    : plan.kelviq_plan_identifier_monthly_set
+                                                      ? 'Set'
+                                                      : 'Missing'}
+                                            </td>
+                                            <td className="px-3 py-2">
+                                                {!plan.yearly_active
+                                                    ? 'n/a'
+                                                    : plan.kelviq_plan_identifier_yearly_set
+                                                      ? 'Set'
+                                                      : 'Missing'}
+                                            </td>
+                                            <td className="px-3 py-2">
+                                                {plan.prices_confirmed
+                                                    ? 'Confirmed'
+                                                    : 'Unconfirmed'}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    ) : null}
+
+                    {readiness.missing.length > 0 ? (
+                        <div>
+                            <p className="text-xs font-semibold text-muted-foreground">
+                                Missing codes
+                            </p>
+                            <ul className="mt-1 list-inside list-disc font-mono text-xs text-[#DC2626]">
+                                {readiness.missing.map((code) => (
+                                    <li key={code}>{code}</li>
+                                ))}
+                            </ul>
+                        </div>
+                    ) : null}
+                </section>
 
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     <div className="rounded-lg border border-border bg-white p-4">

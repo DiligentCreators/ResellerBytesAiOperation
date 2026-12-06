@@ -9,10 +9,12 @@ use App\Models\TenantMembership;
 use App\Models\User;
 use App\Services\Ai\OpenAiConfiguration;
 use App\Services\Dashboard\NextStepPresenter;
+use App\Services\Diagnostics\CurrentOpenFindingsLoader;
 use App\Services\Health\HealthDashboardPresenter;
 use App\Services\Tenancy\GettingStartedChecklist;
 use App\Services\Tenancy\OnboardingProgress;
 use App\Services\Tenancy\TenantRecordQuery;
+use App\Support\Database\JsonPathExpression;
 use App\Support\WhmcsAddonPackageSigner;
 use App\Support\WhmcsAddonVersion;
 use Illuminate\Support\Facades\Auth;
@@ -28,12 +30,23 @@ class DashboardController extends Controller
         GettingStartedChecklist $gettingStartedChecklist,
         HealthDashboardPresenter $healthPresenter,
         NextStepPresenter $nextStepPresenter,
+        CurrentOpenFindingsLoader $openFindings,
     ): Response {
         /** @var User|null $user */
         $user = Auth::user();
         $tenantRecords = app(TenantRecordQuery::class);
 
         $latestRuns = $tenantRecords->runs($user)
+            ->select([
+                'diagnostic_runs.id',
+                'diagnostic_runs.integration_id',
+                'diagnostic_runs.tenant_id',
+                'diagnostic_runs.snapshot_uuid',
+                'diagnostic_runs.status',
+                'diagnostic_runs.collected_at',
+                'diagnostic_runs.received_at',
+                JsonPathExpression::whmcsVersion(),
+            ])
             ->with('integration:id,name')
             ->withCount('findings')
             ->latest('received_at')
@@ -45,44 +58,52 @@ class DashboardController extends Controller
                 'status' => $run->status,
                 'collected_at' => $run->collected_at?->toIso8601String(),
                 'received_at' => $run->received_at?->toIso8601String(),
-                'whmcs_version' => data_get($run->payload, 'system.whmcs_version', 'Unknown'),
+                'whmcs_version' => is_string($run->getAttribute('whmcs_version')) && $run->getAttribute('whmcs_version') !== ''
+                    ? (string) $run->getAttribute('whmcs_version')
+                    : 'Unknown',
                 'findings_count' => $run->findings_count,
                 'integration_name' => $run->integration->name,
             ]);
 
         $signingConfigured = $signer->isConfigured();
 
-        $installations = $healthPresenter->installationsStatus($user);
+        $open = $openFindings->openForUser($user);
+        $openCount = $open->count();
+        $criticalCount = $open->filter(
+            fn ($finding): bool => strtolower((string) $finding->severity) === 'critical'
+        )->count();
 
         $integrationIds = $tenantRecords->integrations($user)->pluck('id');
+        $analyzedExists = $tenantRecords->runs($user)->where('status', 'analyzed')->exists();
+        $lastScanClean = $analyzedExists && $openCount === 0;
 
-        $lastScanClean = $tenantRecords->runs($user)->where('status', 'analyzed')->exists()
-            && ! $tenantRecords->findings($user)->currentIssues()->active()->exists();
+        $awaitingSafeActions = $integrationIds->isEmpty()
+            ? 0
+            : SafeActionExecution::query()
+                ->whereIn('integration_id', $integrationIds)
+                ->where('status', SafeActionExecution::STATUS_AWAITING_AGENT)
+                ->count();
+        $needsRecheck = $integrationIds->isEmpty()
+            ? 0
+            : SafeActionExecution::query()
+                ->whereIn('integration_id', $integrationIds)
+                ->where('status', SafeActionExecution::STATUS_COMPLETED)
+                ->count();
 
         return Inertia::render('dashboard', [
             'stats' => [
                 'active_integrations' => $tenantRecords->integrations($user)->where('status', 'active')->count(),
                 'total_runs' => $tenantRecords->runs($user)->count(),
-                'open_findings' => $tenantRecords->findings($user)->currentIssues()->active()->count(),
-                'critical_findings' => $tenantRecords->findings($user)
-                    ->currentIssues()
-                    ->active()
-                    ->where('severity', 'critical')
-                    ->count(),
-                'awaiting_safe_actions' => SafeActionExecution::query()
-                    ->whereIn('integration_id', $integrationIds)
-                    ->where('status', SafeActionExecution::STATUS_AWAITING_AGENT)
-                    ->count(),
-                'needs_recheck' => SafeActionExecution::query()
-                    ->whereIn('integration_id', $integrationIds)
-                    ->where('status', SafeActionExecution::STATUS_COMPLETED)
-                    ->count(),
+                'open_findings' => $openCount,
+                'critical_findings' => $criticalCount,
+                'awaiting_safe_actions' => $awaitingSafeActions,
+                'needs_recheck' => $needsRecheck,
             ],
             'health' => $healthPresenter->healthCard($user, $lastScanClean),
-            'needsYouNow' => $healthPresenter->needsYouNow($user),
-            'timeSaved' => $healthPresenter->timeSavedThisMonth($user),
-            'recovered' => $healthPresenter->recoveredThisMonth($user),
-            'installations' => $installations,
+            'needsYouNow' => Inertia::defer(fn () => $healthPresenter->needsYouNow($user)),
+            'timeSaved' => Inertia::defer(fn () => $healthPresenter->timeSavedThisMonth($user)),
+            'recovered' => Inertia::defer(fn () => $healthPresenter->recoveredThisMonth($user)),
+            'installations' => Inertia::defer(fn () => $healthPresenter->installationsStatus($user)),
             'latestRuns' => $latestRuns,
             'addon' => [
                 'version' => WhmcsAddonVersion::packaged(),

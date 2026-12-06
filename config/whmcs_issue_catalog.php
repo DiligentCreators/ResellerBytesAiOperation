@@ -669,6 +669,8 @@ return [
     'storage.disk_low' => [
         'title' => 'Server disk free space is low',
         'category' => 'storage',
+        // Default severity for dedicated/truly low disks. Rules may lower to warning
+        // for shared volumes or when absolute free bytes remain substantial.
         'severity' => 'critical',
         'fix_mode' => 'guided',
         'risk' => 'high',
@@ -679,8 +681,9 @@ return [
         'minutes_saved' => 40,
         'why_it_matters' => 'Low disk blocks attachments, backups, logs, and can crash MySQL or PHP.',
         'guided_steps' => [
-            'Inspect free space on the WHMCS host partition.',
-            'Purge safe temporary/log artifacts or expand the volume.',
+            'Confirm whether free space reflects your account quota or a shared host volume (see disk_scope in evidence).',
+            'On shared hosting, contact your host if the shared volume is full — you usually cannot expand or clean it yourself.',
+            'On dedicated/VPS, inspect free space on the WHMCS host partition, purge safe temporary/log artifacts, or expand the volume.',
             'Re-collect once free space recovers above the warning threshold.',
         ],
         'whmcs_admin_path' => 'Utilities > System > System Information',

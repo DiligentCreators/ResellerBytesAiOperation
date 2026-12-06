@@ -1,5 +1,10 @@
 # WHMCS addon changelog
 
+## 1.2.5
+
+- Emit `host.disk_total_bytes` and `host.disk_scope` (`shared_volume` / `dedicated` / `unknown`) so ops can avoid false-critical disk alerts on multi-tenant shared volumes.
+- Classify large volumes (> 2 TiB) and common shared-hosting path shapes as `shared_volume` without sending filesystem paths.
+
 ## 1.2.4
 
 - Trust empty GetModuleQueue API success (emit zero `module_queue` block; no table fallback).

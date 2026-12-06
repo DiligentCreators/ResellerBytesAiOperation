@@ -6,7 +6,7 @@ This addon is the WHMCS-side diagnostic collector and signed agent for WHMCS 8.1
 
 The addon:
 
-- Collects a small allowlist of technical runtime signals.
+- Collects a small allowlist of technical runtime signals (including host disk free/total bytes and a `disk_scope` label of `shared_volume`, `dedicated`, or `unknown` — never filesystem paths).
 - Reads the WHMCS Version and SystemURL settings through the WHMCS settings model, and executes one read-only SELECT VERSION() query to identify the database server version.
 - Checks whether configuration.php is writable; it never reads the file contents.
 - Sends signed HTTPS POSTs to https://ops.resellerbytes.com for diagnostic snapshots, heartbeats, and approved Safe Action polling.

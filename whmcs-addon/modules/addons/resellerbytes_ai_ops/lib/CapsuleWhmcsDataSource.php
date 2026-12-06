@@ -702,6 +702,12 @@ final class CapsuleWhmcsDataSource implements WhmcsDataSource
         }
     }
 
+    /**
+     * Volumes larger than this are treated as multi-tenant shared host disks
+     * (PHP disk_* APIs report the whole volume, not an account quota).
+     */
+    public const SHARED_VOLUME_MIN_TOTAL_BYTES = 2199023255552; // 2 TiB
+
     public function hostDiskStats(string $root): ?array
     {
         try {
@@ -715,13 +721,66 @@ final class CapsuleWhmcsDataSource implements WhmcsDataSource
                 return null;
             }
 
+            $totalBytes = (int) $total;
+
             return [
                 'disk_free_percent' => round(($free / $total) * 100, 2),
                 'disk_free_bytes' => (int) $free,
+                'disk_total_bytes' => $totalBytes,
+                'disk_scope' => self::resolveDiskScope($totalBytes, $root),
             ];
         } catch (Throwable) {
             return null;
         }
+    }
+
+    /**
+     * Classify whether disk_* stats reflect a shared multi-tenant volume.
+     * Never returns filesystem paths — only a scope label.
+     *
+     * @return 'shared_volume'|'dedicated'|'unknown'
+     */
+    public static function resolveDiskScope(int $totalBytes, string $root = ''): string
+    {
+        if ($totalBytes <= 0) {
+            return 'unknown';
+        }
+
+        if ($totalBytes > self::SHARED_VOLUME_MIN_TOTAL_BYTES) {
+            return 'shared_volume';
+        }
+
+        if ($root !== '' && self::looksLikeSharedHostingRoot($root)) {
+            return 'shared_volume';
+        }
+
+        return 'dedicated';
+    }
+
+    /**
+     * Soft shared-hosting path-shape heuristics (no shell/exec). Paths are never emitted.
+     */
+    private static function looksLikeSharedHostingRoot(string $root): bool
+    {
+        $normalized = strtolower(str_replace('\\', '/', $root));
+
+        // 20i / StackCP style customer homes.
+        if (preg_match('#^/customers/[^/]+/#', $normalized) === 1) {
+            return true;
+        }
+
+        // Common multi-tenant document roots (Plesk vhosts, shared /home accounts).
+        if (preg_match('#^/var/www/vhosts/[^/]+/#', $normalized) === 1) {
+            return true;
+        }
+
+        // /home/<user>/... is common on shared; require a nested public_html/httpdocs/www
+        // segment so bare /home/user (typical single-tenant VPS) is not over-classified.
+        if (preg_match('#^/home/[^/]+/(?:public_html|httpdocs|www)(?:/|$)#', $normalized) === 1) {
+            return true;
+        }
+
+        return false;
     }
 
     public function dbSizeStats(): ?array

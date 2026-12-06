@@ -92,6 +92,8 @@ class TrialController extends Controller
             'billing_interval_inactive' => 'That billing interval is not available for this plan.',
             'billing_subscription_already_current' => BillingCustomerMessages::CHECKOUT_ALREADY_SUBSCRIBED,
             'billing_plan_not_checkoutable', 'billing_plan_price_missing' => BillingCustomerMessages::CHECKOUT_PLAN_NEEDS_PRICING,
+            'billing_plan_prices_unconfirmed' => BillingCustomerMessages::CHECKOUT_PRICES_UNCONFIRMED,
+            'billing_kelviq_plan_identifier_missing' => BillingCustomerMessages::CHECKOUT_PLAN_IDENTIFIER_MISSING,
             'billing_period_invalid',
             'billing_details_incomplete', 'billing_email_invalid', 'billing_country_invalid' => BillingCustomerMessages::CHECKOUT_GENERIC_FAILURE,
             default => BillingCustomerMessages::CHECKOUT_GENERIC_FAILURE,

@@ -9,7 +9,6 @@ use App\Models\TenantSubscription;
 use App\Models\User;
 use App\Services\Billing\BillingSettings;
 use App\Services\Billing\PlanChangeClassifier;
-use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 class KelviqPaymentGateway implements PaymentGateway
@@ -56,6 +55,10 @@ class KelviqPaymentGateway implements PaymentGateway
             throw new RuntimeException('billing_kelviq_plan_missing');
         }
 
+        if (Plan::catalogHasUnconfirmedPrices() || $plan->prices_confirmed_at === null) {
+            throw new RuntimeException('billing_plan_prices_unconfirmed');
+        }
+
         $period = app(PlanChangeClassifier::class)->chargePeriodFor($subscription);
         $planIdentifier = $plan->kelviqPlanIdentifierForPeriod($period);
         if ($planIdentifier === null || $planIdentifier === '') {
@@ -73,22 +76,12 @@ class KelviqPaymentGateway implements PaymentGateway
             ? (string) $billingDetails['company_name']
             : $actor->name;
 
-        try {
-            $this->client->createCustomer([
-                'customerId' => $customerId,
-                'name' => $name,
-                'email' => $email,
-            ]);
-        } catch (\Throwable $exception) {
-            // TODO(kelviq): confirm with Kelviq whether duplicate customerId returns 4xx we can ignore.
-            Log::info('Kelviq customer create skipped or failed; continuing to checkout.', [
-                'reason_code' => $exception instanceof RuntimeException
-                    ? $exception->getMessage()
-                    : 'kelviq_customer_create_failed',
-                'exception_class' => $exception::class,
-                'tenant_id' => $subscription->tenant_id,
-            ]);
-        }
+        // Idempotent: duplicates are success; other Kelviq errors propagate.
+        $this->client->createCustomer([
+            'customerId' => $customerId,
+            'name' => $name,
+            'email' => $email,
+        ]);
 
         $successUrl = route('billing.checkout.return', [
             'tenant' => $subscription->tenant_id,
@@ -117,8 +110,9 @@ class KelviqPaymentGateway implements PaymentGateway
             ],
         ];
 
-        // trialPeriod is integer days (>= 1) and overrides the Kelviq plan trial.
-        // Only set for explicit trial checkouts — never for paid CheckoutService::begin.
+        // trialPeriod is integer days (>= 1) and overrides any Kelviq plan trial.
+        // Guarded by billing.kelviq.send_trial_period (default false). Paid checkout
+        // never sends it; card-required trials only send when the flag is on.
         $trialDays = $this->trialPeriodDays($subscription, $invoice, $checkoutKind);
         if ($trialDays !== null) {
             $payload['trialPeriod'] = $trialDays;
@@ -157,6 +151,11 @@ class KelviqPaymentGateway implements PaymentGateway
         string $checkoutKind,
     ): ?int {
         if ($checkoutKind !== 'trial') {
+            return null;
+        }
+
+        // Fail-closed: do not send trialPeriod unless explicitly enabled.
+        if (! (bool) config('billing.kelviq.send_trial_period', false)) {
             return null;
         }
 

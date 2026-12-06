@@ -110,14 +110,32 @@ Never use real cards in sandbox.
 - [ ] `php artisan billing:kelviq:check` succeeds against live
 - [ ] Ops runbook / secret custody / security review complete before first live charge
 
-## What we need from Kelviq / Shahrukh
+## What the owner must enter to go live
 
-1. Confirm whether `POST /customers/` is upsert-safe on duplicate `customerId`, or which status code means “already exists”.
-2. ~~Confirm `trialPeriod` request shape/units~~ — treated as integer days (>= 1); only sent on explicit trial checkouts.
+Enter these in **Platform → Billing settings** (or env fallback — never commit values):
+
+| Setting                                                                     | Notes                                                                                           |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `gateway`                                                                   | Must be `kelviq`                                                                                |
+| `kelviq_mode`                                                               | `live` for production charges (`sandbox` for rehearsal)                                         |
+| Mode-specific API key                                                       | `kelviq_live_api_key` or `kelviq_sandbox_api_key` (env: `KELVIQ_API_KEY`)                       |
+| Mode-specific webhook secret                                                | `kelviq_live_webhook_secret` or `kelviq_sandbox_webhook_secret` (env: `KELVIQ_WEBHOOK_SECRET`)  |
+| Per-plan `kelviq_plan_identifier_monthly` / `kelviq_plan_identifier_yearly` | Platform → Billing → Plans                                                                      |
+| Confirm catalog prices                                                      | Saving a plan sets `prices_confirmed_at`; checkout refuses while any public plan is unconfirmed |
+
+Optional: `KELVIQ_SEND_TRIAL_PERIOD=true` only if Kelviq should receive integer-day `trialPeriod` on **card-required** trial checkouts (default **off**). Paid checkout never sends `trialPeriod`.
+
+Verify with `php artisan billing:kelviq:check` (non-zero exit until ready) and the readiness checklist on Platform → Billing → Gateway.
+
+## What we still assume / need from Kelviq
+
+1. ~~Duplicate `POST /customers/`~~ — code treats HTTP 409 / 422 and 400 bodies mentioning already-exists/duplicate as success, then tries `GET /customers/{customerId}/` when available; otherwise continues with the requested id. Confirm the exact status/body with Kelviq when convenient.
+2. ~~`trialPeriod` shape~~ — integer days (>= 1); only sent on explicit trial checkouts when `billing.kelviq.send_trial_period` is true (default false).
 3. Sandbox + live API keys and webhook secrets for ResellerBytes (custody with ops; not in git).
 4. Canonical plan identifiers for Starter / Growth / Business (monthly + yearly).
 5. Confirm invoices list/retrieve paths if we add customer portal deep-links beyond Kelviq’s hosted portal.
 6. Preferred webhook event subset if Kelviq recommends a smaller subscription than the full list above.
+7. Confirm whether `GET /customers/{customerId}/` is a supported retrieve path (used only after duplicate create).
 
 ## Plan changes & proration
 
@@ -156,6 +174,10 @@ Kelviq’s native proration, mid-cycle subscription-update, and scheduled-plan A
 3. Confirm webhook payload shape for `subscription.plan_changed` vs app-owned scheduled applies.
 4. Until confirmed, production must keep app-owned proration + one-off checkout for `total_due`, and app-owned scheduled downgrades.
 
-## TODO markers in code
+## Code assumptions (resolved defensively)
 
-Search for `TODO(kelviq):` — items left open where public docs were incomplete.
+- **Duplicate customers**: `KelviqClient::createCustomer` is idempotent on conflict; non-duplicate errors still fail checkout.
+- **Trials**: global `trials_enabled` defaults false; `trialPeriod` is never sent unless `billing.kelviq.send_trial_period` is enabled and the checkout kind is `trial`.
+- **Go-live gates**: checkout refuses unconfirmed catalog prices and missing Kelviq plan identifiers; `billing:kelviq:check` exits non-zero until ready.
+
+Former `TODO(kelviq):` markers for customer upsert / duplicate handling are resolved in code with the assumptions above.

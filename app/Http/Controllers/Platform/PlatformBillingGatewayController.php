@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Jobs\ProcessBillingWebhookReconcile;
 use App\Models\TenantBillingWebhookEvent;
 use App\Services\Billing\BillingSettings;
+use App\Services\Billing\KelviqGoLiveReadiness;
 use App\Services\CentralStaffAuthorization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,8 +16,11 @@ use Inertia\Response;
 
 class PlatformBillingGatewayController extends Controller
 {
-    public function show(Request $request, BillingSettings $settings): Response
-    {
+    public function show(
+        Request $request,
+        BillingSettings $settings,
+        KelviqGoLiveReadiness $readiness,
+    ): Response {
         $this->authorizeBilling($request);
 
         $lastWebhook = TenantBillingWebhookEvent::query()
@@ -38,6 +42,8 @@ class PlatformBillingGatewayController extends Controller
         $canManageSettings = app(CentralStaffAuthorization::class)
             ->can($request->user(), 'billing.settings.manage');
 
+        $report = $readiness->report();
+
         return Inertia::render('platform/billing/gateway', [
             'gateway' => [
                 'driver' => $settings->gateway(),
@@ -47,6 +53,17 @@ class PlatformBillingGatewayController extends Controller
                 'webhook_url' => url('/webhooks/kelviq'),
                 'last_webhook_received_at' => $lastWebhook?->received_at?->toIso8601String(),
                 'failed_webhook_count' => $failedCount,
+            ],
+            'readiness' => [
+                'ready' => $report['ready'],
+                'gateway_is_kelviq' => $report['gateway_is_kelviq'],
+                'environment_is_live' => $report['environment_is_live'],
+                'api_key_configured' => $report['api_key_configured'],
+                'webhook_secret_configured' => $report['webhook_secret_configured'],
+                'prices_confirmed' => $report['prices_confirmed'],
+                'send_trial_period' => $report['send_trial_period'],
+                'plans' => $report['plans'],
+                'missing' => $report['missing'],
             ],
             'canManageSettings' => $canManageSettings,
             'recentWebhooks' => $recent,
