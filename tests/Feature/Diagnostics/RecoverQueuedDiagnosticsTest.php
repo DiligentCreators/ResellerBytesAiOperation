@@ -12,6 +12,11 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
+use Tests\Support\AiBudgetTestHelpers;
+
+beforeEach(function () {
+    AiBudgetTestHelpers::ensurePriceCardsValid();
+});
 
 function createQueuedRecoveryTestRun(bool $owned = true, ?string $tenantId = null): DiagnosticRun
 {

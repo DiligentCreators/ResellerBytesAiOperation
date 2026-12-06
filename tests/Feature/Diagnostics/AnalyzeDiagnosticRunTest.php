@@ -19,6 +19,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use RuntimeException;
+use Tests\Support\AiBudgetTestHelpers;
+
+beforeEach(function () {
+    AiBudgetTestHelpers::ensurePriceCardsValid();
+});
 
 it('persists validated AI findings and recommendations against their source snapshot', function () {
     $integration = WhmcsIntegration::create([

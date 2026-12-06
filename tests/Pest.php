@@ -2,6 +2,7 @@
 
 use App\Models\Plan;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\AiBudgetTestHelpers;
 use Tests\TestCase;
 
 /*
@@ -48,6 +49,15 @@ expect()->extend('toBeOne', function () {
 | global functions to help you to reduce the number of lines of code in your test files.
 |
 */
+
+/**
+ * Keep AI budget price cards valid relative to the current clock so tests that
+ * reserve via AiBudgetService do not depend on production valid_until dates.
+ */
+function ensureAiBudgetPriceCardsValid(?string $model = null): void
+{
+    AiBudgetTestHelpers::ensurePriceCardsValid($model);
+}
 
 /**
  * Assign runtime random prices (tier-ordered) and activate seeded catalog plans
