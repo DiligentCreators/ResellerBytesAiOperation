@@ -219,6 +219,17 @@ final class PlatformSettingsRegistry
                 max: 100,
             ),
             new PlatformSettingDefinition(
+                key: 'monitoring.disk_free_min_bytes_critical',
+                group: 'monitoring',
+                label: 'Disk free minimum bytes for critical',
+                help: 'Do not raise storage.disk_low as critical from free percent alone when host.disk_free_bytes is at or above this value (default 21474836480 = 20 GiB). Shared volumes with large absolute free space are skipped entirely.',
+                type: PlatformSettingDefinition::TYPE_INT,
+                default: static fn (): int => (int) config('monitoring.disk_free_min_bytes_critical', 21474836480),
+                rules: ['integer', 'min:0', 'max:1099511627776'],
+                min: 0,
+                max: 1_099_511_627_776,
+            ),
+            new PlatformSettingDefinition(
                 key: 'monitoring.db_size_warning_mb',
                 group: 'monitoring',
                 label: 'Database size warning (MB)',

@@ -10,6 +10,8 @@ final readonly class DetectedIssue
     /** @var list<int> */
     public array $affectedIds;
 
+    public readonly ?string $summary;
+
     /**
      * @param  array<string, scalar|array<mixed>|null>  $evidence
      * @param  list<int>  $affectedIds
@@ -20,12 +22,20 @@ final readonly class DetectedIssue
         public ?int $affectedCount,
         array $evidence,
         array $affectedIds = [],
+        ?string $summary = null,
     ) {
         $this->affectedIds = array_values(array_slice(array_map(
             static fn (mixed $id): int => (int) $id,
             $affectedIds,
         ), 0, 50));
         $this->evidence = self::boundEvidence($evidence);
+
+        if ($summary === null) {
+            $this->summary = null;
+        } else {
+            $normalized = substr(trim($summary), 0, 2000);
+            $this->summary = $normalized === '' ? null : $normalized;
+        }
     }
 
     /**
